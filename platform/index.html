@@ -1321,7 +1321,7 @@ function vPeople(){const ms=monthStart();return `<div class="card"><h2>👥 ${t(
     return `<div class="rowx" style="cursor:pointer" onclick="personSheet('${jsq(n)}')"><div><div class="tt"><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}${rq?` <span class="tag tg-out">🎖 ${rq}</span>`:''}</div>
      <div class="tm">${t('openT')} ${ts.filter(x=>x.status==='todo'||x.status==='doing').length} · ${t('tReview')} ${ts.filter(x=>x.status==='review').length} · ${t('tDone')} ${ts.filter(x=>x.status==='done').length} · ${hoursOf(n,ms).toFixed(1)} h · 🎖 ${db.skills.filter(s=>isCleared(n,s.id)).length}</div></div><span>›</span></div>`}).join(''):'<div class="empty">—</div>'}</div>`}
 function personSheet(n){const ts=db.tasks.filter(x=>x.assignee===n&&x.status!=='done');
-  sheet(`<h3><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}</h3>${recKpis(n)}
+  sheet(`<h3><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}</h3>${recKpis(n)}${regCard(regOf(n))}
    <h4 class="sec">🎖 ${t('clearances')}</h4>${skillGrid(n,true)}
    <h4 class="sec">✅ ${t('tasks')}</h4>${ts.map(taskRow).join('')||`<div class="empty">${t('noTasks')}</div>`}
    <div class="row" style="margin-top:14px"><button class="btn sm" onclick="printSum('${jsq(n)}')">🖨 ${t('printSum')}</button>
@@ -1424,7 +1424,7 @@ if(false){const n=prompt(t('enterName'));if(n&&n.trim()){cfg.device=n.trim();sav
 
 /* ================= STARK cloud: Firebase Auth (Google) + Firestore ================= */
 const FBV='10.12.2';
-let cloud=null,me=null,isDir=false,isAdm=false,lastSent={},bootState='loading',bootMsg='',MEMBERS=[],pendRender=false,renderT=null;
+let cloud=null,me=null,isDir=false,isAdm=false,REGS={},lastSent={},bootState='loading',bootMsg='',MEMBERS=[],pendRender=false,renderT=null;
 const OWNER_KEYS=['clear','skills','team','config','org'],CFG_KEYS=['relay','relayKey'],SKIP_KEYS=['adminHash','pins','rev'];
 Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",admin:"مشرف إداري",orgT:"الهيكل التنظيمي",orgDir:"مدير المعامل",orgLead:"قائد الفريق",orgMem:"الأعضاء (افصل بفاصلة)",orgOpen:"مفتوح للانضمام",orgHint:"اكتب الأسماء كما تظهر في المنصة، وافصل بينها بفاصلة.",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
 Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",admin:"Admin",orgT:"Org chart",orgDir:"Labs director",orgLead:"Team lead",orgMem:"Members (comma-separated)",orgOpen:"Open to join",orgHint:"Type names as they appear on the platform, separated by commas.",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
@@ -1459,8 +1459,14 @@ function dailySnap(){if(!cloud||!isDir)return;const today=new Date().toISOString
   (async()=>{try{const j=JSON.stringify(db);if(j.length>950000)return;await cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'smartlab_snaps',today),{json:j,at:Date.now()});
     const old=new Date(Date.now()-14*864e5).toISOString().slice(0,10);try{await cloud.FS.deleteDoc(cloud.FS.doc(cloud.fs,'smartlab_snaps',old))}catch(e){}
     cfg.lastSnap=today;saveCfg()}catch(e){}})()}
-async function loadMembers(){if(!isDir)return;try{const qs=await cloud.FS.getDocs(cloud.FS.collection(cloud.fs,'members'));
-  MEMBERS=qs.docs.map(d=>Object.assign({email:d.id},d.data()));softRender()}catch(e){}}
+async function loadMembers(){if(!isDir&&!isAdm)return;try{const qs=await cloud.FS.getDocs(cloud.FS.collection(cloud.fs,'members'));
+  MEMBERS=qs.docs.map(d=>Object.assign({email:d.id},d.data()));softRender()}catch(e){}
+  try{const rs=await cloud.FS.getDocs(cloud.FS.collection(cloud.fs,'lab_reg'));REGS={};rs.docs.forEach(d=>{REGS[d.id]=d.data()});softRender()}catch(e){}}
+function regOf(n){const m=MEMBERS.find(x=>x.name===n);if(m&&REGS[m.email])return REGS[m.email];return Object.values(REGS).find(r=>r.name===n&&r.status==='approved')||null}
+function regLine(r){if(!r)return '';const labs=(r.labs||[]).map(l=>`<span class="tag" style="background:var(--g5);color:var(--g1);margin:2px 2px 0 0">🧪 ${esc(l)}</span>`).join('');
+  return `<div class="tm" style="margin-top:3px">${[r.major,r.grad?(lang==='ar'?'تخرج ':'Grad ')+r.grad:'',r.phone].filter(Boolean).map(esc).join(' · ')}</div>${labs?`<div style="margin-top:2px">${labs}</div>`:''}`}
+function regCard(r){if(!r)return '';const row=(k,v)=>v?`<div class="tm"><b>${k}:</b> ${esc(v)}</div>`:'';const A=lang==='ar';
+  return `<h4 class="sec">🪪 ${A?'بيانات التسجيل':'Registration details'}</h4>${row(A?'الجوال':'Mobile',r.phone)}${row(A?'الرقم الجامعي':'Student ID',r.sid)}${row(A?'الكلية':'College',r.college)}${row(A?'التخصص':'Major',r.major)}${row(A?'سنة التخرج':'Graduation',r.grad)}${row(A?'الإيميل الشخصي':'Personal email',r.email)}${row(A?'الإيميل الجامعي':'University email',r.uemail)}${row(A?'المعامل':'Labs',(r.labs||[]).join('، '))}`}
 async function addMember(){const v=k=>document.getElementById(k).value.trim();const n=v('tm_new'),e=v('tm_email').toLowerCase(),r=document.getElementById('tm_role').value;
   if(!n||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return alert(t('need'));
   await cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'members',e),{name:n,role:r,by:me.email,at:Date.now()});
@@ -1508,7 +1514,7 @@ function vPeople(){const ms=monthStart(),byName={};MEMBERS.forEach(m=>byName[m.n
    <div class="row" style="margin-top:10px"><button class="btn" onclick="addMember()">＋ ${t('addMember')}</button></div></div>
   <div class="card">${people().length?people().map(n=>{const ts=db.tasks.filter(x=>x.assignee===n),rq=db.creq.filter(r=>r.name===n).length,m=byName[n];
     return `<div class="rowx" style="cursor:pointer" onclick="personSheet('${jsq(n)}')"><div><div class="tt"><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)} ${m?`<span class="role">${t(m.role==='director'?'director':m.role==='admin'?'admin':'member')}</span>`:(n===ME()?`<span class="role">${t('director')}</span>`:'')}${rq?` <span class="tag tg-out">🎖 ${rq}</span>`:''}</div>
-     <div class="tm">${m?esc(m.email)+' · ':''}${t('openT')} ${ts.filter(x=>x.status==='todo'||x.status==='doing').length} · ${t('tDone')} ${ts.filter(x=>x.status==='done').length} · ${hoursOf(n,ms).toFixed(1)} h · 🎖 ${db.skills.filter(s=>isCleared(n,s.id)).length}</div></div><span>›</span></div>`}).join(''):'<div class="empty">—</div>'}</div>`}
+     <div class="tm">${m?esc(m.email)+' · ':''}${t('openT')} ${ts.filter(x=>x.status==='todo'||x.status==='doing').length} · ${t('tDone')} ${ts.filter(x=>x.status==='done').length} · ${hoursOf(n,ms).toFixed(1)} h · 🎖 ${db.skills.filter(s=>isCleared(n,s.id)).length}</div>${regLine(regOf(n))}</div><span>›</span></div>`}).join(''):'<div class="empty">—</div>'}</div>`}
 function vData(){const ss=window.__ss||['off',''],u=cloud&&cloud.auth.currentUser;
   return `<div class="card"><h2>👤 ${t('account')}</h2><div class="who">${u&&u.photoURL?`<img src="${esc(u.photoURL)}" alt="">`:''}<div><b>${esc(ME())}</b><div class="hint" style="direction:ltr;text-align:start">${esc(me?me.email:'')}</div></div></div>
    <div class="hint" style="margin-top:8px;color:${ss[0]==='err'?'var(--maroon)':'var(--g2)'}">☁️ ${ss[0]==='err'?esc(ss[1]):t('cloudOn')}</div>
