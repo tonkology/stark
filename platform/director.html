@@ -1468,7 +1468,7 @@ async function addMember(){const v=k=>document.getElementById(k).value.trim();co
 async function rmMember(n){const m=MEMBERS.find(x=>x.name===n);if(m){try{await cloud.FS.deleteDoc(cloud.FS.doc(cloud.fs,'members',m.email))}catch(e){return alert(e.code||e.message)}}
   TK();db.team=db.team.filter(k=>k!==n);save();await loadMembers();render()}
 function vPeople(){const ms=monthStart(),byName={};MEMBERS.forEach(m=>byName[m.name]=m);
-  return `<div class="card"><h2>👥 ${t('addMember')}</h2>
+  return (isDir?`<div class="card"><h2>📋 Registrations</h2><div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="/applicants?lab">Lab team approvals</a><a class="btn sec" style="text-decoration:none" href="/applicants">Applicants and club</a></div></div>`:'')+`<div class="card"><h2>👥 ${t('addMember')}</h2>
    <div class="duo"><div><label class="f">${t('memberName')}</label><input id="tm_new"></div><div><label class="f">${t('gmail')}</label><input id="tm_email" type="email" style="direction:ltr" placeholder="name@gmail.com"></div></div>
    <label class="f">${t('roleL')}</label><select id="tm_role"><option value="member">${t('member')}</option><option value="director">${t('director')}</option></select>
    <div class="row" style="margin-top:10px"><button class="btn" onclick="addMember()">＋ ${t('addMember')}</button></div></div>
