@@ -118,7 +118,8 @@ function intro(){
    <div class="msg no" id="f_msg"></div>
    <div class="msg info" id="f_club">Club members do not take the timed test. You sign up now, and you can try the five rooms afterwards for fun, with no clock and as many times as you like. Before working in the lab you attend a short safety induction.</div>
    <div class="row" style="margin-top:14px"><button class="btn" id="go">Start the 30 minutes</button><span style="font-size:13px;color:var(--mut)" id="f_tip">Best on a laptop. A phone works too.</span></div>
-  </div>`;
+  </div>
+  <p style="margin-top:16px;font-size:14px;color:var(--mut)">Already on the lab team? <a href="/apply?lab" style="color:inherit;text-decoration:underline">Register with your lab code</a></p>`;
   const sync=()=>{const c=$('f_prog').value==='club';$('f_club').classList.toggle('show',c);$('go').textContent=c?'Join the club':'Start the 30 minutes';$('f_tip').hidden=c};
   if(/club/i.test(location.search)){$('f_prog').value='club'}
   if(/club/i.test(location.search)){app.querySelector('h1').innerHTML='Join the <em>STARK club.</em>';app.querySelector('.lead').textContent='Sign up below. No test and no CV. If you want to apply for a co-op or summer internship instead, change "Applying for" and the rules in the next box apply.'}
@@ -406,6 +407,53 @@ function clubHome(){$('pTime').hidden=true;$('pRoom').hidden=true;
   $('play').onclick=startPractice;$('over').onclick=e=>{e.preventDefault();startOver()};window.scrollTo(0,0)}
 function startPractice(){Object.assign(S,{seed:(Math.random()*2**31)|0,t0:now(),room:0,res:[],done:false,idle:false,practice:true,sent:false});delete S.t1;save();enter()}
 
+
+/* ---------------- lab team registration (code skips the test) ---------------- */
+const LAB_HASH='7f32a092f2b4f776871a8947cf111a158014ffa4f8a915cc82cfb66e634074c0';
+const LABS=['Motors','Electronics','Hydraulics & Pneumatics','Process Control & Chemistry','Flexible Manufacturing System (FMS)','CNC','Digital Twin'];
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function codeOk(c){try{return await sha(String(c||'').trim().toUpperCase())===LAB_HASH}catch(e){return false}}
+function labCode(){$('pTime').hidden=true;$('pRoom').hidden=true;
+  app.innerHTML=`<span class="eyebrow">SMART Lab team</span><h1>Already in the <em>lab?</em></h1>
+   <p class="lead">Enter the code your lab supervisor gave you to register your details without the test.</p>
+   <div class="card"><label class="f" for="c_code">Lab code</label><input id="c_code" maxlength="20" autocomplete="off" style="direction:ltr;text-transform:uppercase">
+   <div class="msg no" id="c_msg"></div><div class="row" style="margin-top:12px"><button class="btn" id="c_go">Continue</button><a href="/apply" style="color:var(--mut);font-size:14px">Back to the test</a></div></div>`;
+  const go=async()=>{if(await codeOk($('c_code').value))labForm();else{$('c_msg').textContent='That code is not right. Ask your lab supervisor.';$('c_msg').classList.add('show')}};
+  $('c_go').onclick=go;$('c_code').onkeydown=e=>{if(e.key==='Enter')go()};$('c_code').focus()}
+function labForm(){$('pTime').hidden=true;$('pRoom').hidden=true;
+  app.innerHTML=`<span class="eyebrow">SMART Lab team</span><h1>Register your <em>details.</em></h1>
+   <p class="lead">Fill this in once. Your lab supervisor reviews it and gives you access to the lab platform.</p>
+   <div class="card"><div class="grid">
+    <div><label class="f" for="l_name">Full name</label><input id="l_name" autocomplete="name" maxlength="80"></div>
+    <div><label class="f" for="l_phone">Mobile</label><input id="l_phone" type="tel" autocomplete="tel" maxlength="20" style="direction:ltr"></div>
+    <div><label class="f" for="l_sid">Student ID</label><input id="l_sid" inputmode="numeric" maxlength="20" style="direction:ltr"></div>
+    <div><label class="f" for="l_col">College</label><input id="l_col" maxlength="80" placeholder="e.g. Faculty of Engineering"></div>
+    <div><label class="f" for="l_major">Major</label><input id="l_major" maxlength="80" placeholder="e.g. Mechanical Engineering"></div>
+    <div><label class="f" for="l_grad">Graduation year</label><input id="l_grad" inputmode="numeric" maxlength="10" placeholder="e.g. 2027" style="direction:ltr"></div>
+    <div><label class="f" for="l_email">Personal email (Gmail, used to sign in to the platform)</label><input id="l_email" type="email" autocomplete="email" maxlength="120" style="direction:ltr"></div>
+    <div><label class="f" for="l_uemail">University email</label><input id="l_uemail" type="email" maxlength="120" placeholder="@stu.kau.edu.sa" style="direction:ltr"></div>
+   </div>
+   <label class="f" style="margin-top:16px">Which labs are you interested in? Choose all that apply.</label>
+   <div class="row" id="l_labs">${LABS.map((l,i)=>`<label class="sw" data-i="${i}"><input type="checkbox" value="${esc(l)}" style="width:auto;margin:0"> ${esc(l)}</label>`).join('')}</div>
+   <label class="row" style="margin-top:14px;font-size:13px;color:var(--mut);align-items:flex-start"><input type="checkbox" id="l_ok" style="width:auto;margin-top:3px"> <span style="flex:1">I agree that SMART Lab stores these details to manage the lab team.</span></label>
+   <div class="msg no" id="l_msg"></div>
+   <div class="row" style="margin-top:14px"><button class="btn" id="l_go">Submit</button></div></div>`;
+  $('l_labs').querySelectorAll('.sw').forEach(w=>{const c=w.querySelector('input');c.onchange=()=>w.classList.toggle('on',c.checked)});
+  $('l_go').onclick=async()=>{const v=k=>$(k).value.trim(),m=$('l_msg'),bad=t=>{m.textContent=t;m.classList.add('show')};m.classList.remove('show');
+    const e=v('l_email').toLowerCase(),ue=v('l_uemail').toLowerCase(),re=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const labs=[...$('l_labs').querySelectorAll('input:checked')].map(c=>c.value);
+    if(v('l_name').length<3)return bad('Enter your full name.');
+    if(!v('l_phone')||!v('l_sid')||!v('l_col')||!v('l_major')||!v('l_grad'))return bad('Fill in every field.');
+    if(!re.test(e))return bad('Enter a valid personal email.');
+    if(!re.test(ue))return bad('Enter a valid university email.');
+    if(!labs.length)return bad('Choose at least one lab.');
+    if(!$('l_ok').checked)return bad('Tick the box to continue.');
+    const b=$('l_go');b.disabled=true;b.textContent='Sending…';
+    try{const {FS,fs}=await fsdb();await FS.setDoc(FS.doc(fs,'lab_reg',docId(e)),{name:v('l_name').slice(0,80),phone:v('l_phone').slice(0,20),sid:v('l_sid').slice(0,20),college:v('l_col').slice(0,80),major:v('l_major').slice(0,80),grad:v('l_grad').slice(0,10),email:e.slice(0,120),uemail:ue.slice(0,120),labs,status:'pending',at:now(),v:1});
+      app.innerHTML=`<span class="eyebrow">SMART Lab team</span><h1>You are <em>registered.</em></h1><p class="lead">Thanks, ${esc(v('l_name'))}. Your lab supervisor will review your details. Once approved, sign in at <b>stark-91dfe.web.app</b> with ${esc(e)}.</p>`}
+    catch(err){b.disabled=false;b.textContent='Submit';bad(/permission/i.test(String(err&&(err.code||err.message)))?'This email is already registered. Ask your lab supervisor to update your details.':'Could not send (connection problem). Try again.')}};
+  window.scrollTo(0,0)}
+
 /* ---------------- results + submit ---------------- */
 function docId(e){return e.replace(/[^a-z0-9._@-]/g,'_').slice(0,120)}
 async function submit(){
@@ -435,7 +483,9 @@ function results(){clearInterval(tick);$('pTime').hidden=true;$('pRoom').hidden=
 load();
 if(/[?&]new\b/.test(location.search)){try{localStorage.removeItem(KEY)}catch(e){}S=null;history.replaceState(null,'',location.pathname)}
 $('pOut').onclick=startOver;
-if(S&&S.club&&S.idle)clubHome();else if(S&&S.t0){startClock();if(S.done)results();else enter()}else intro();
+const qLab=new URLSearchParams(location.search).get('lab');
+if(qLab!==null){(async()=>{if(qLab&&await codeOk(qLab))labForm();else labCode()})()}
+else if(S&&S.club&&S.idle)clubHome();else if(S&&S.t0){startClock();if(S.done)results();else enter()}else intro();
 </script>
 </body>
 </html>

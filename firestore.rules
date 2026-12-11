@@ -79,6 +79,24 @@ service cloud.firestore {
       allow read, delete: if isDirector();
     }
 
+    // Lab team registration (students already in the lab, who skip the test with a lab code).
+    // Anyone may create one record per email, always as 'pending'; only the director reads, edits and approves.
+    match /lab_reg/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','sid','college','major','grad','email','uemail','labs','status','at','v'])
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 80
+                    && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+                    && request.resource.data.sid is string && request.resource.data.sid.size() <= 20
+                    && request.resource.data.college is string && request.resource.data.college.size() <= 80
+                    && request.resource.data.major is string && request.resource.data.major.size() <= 80
+                    && request.resource.data.grad is string && request.resource.data.grad.size() <= 10
+                    && request.resource.data.email is string && request.resource.data.email.size() <= 120
+                    && request.resource.data.uemail is string && request.resource.data.uemail.size() <= 120
+                    && request.resource.data.labs is list && request.resource.data.labs.size() <= 10
+                    && id.size() <= 120;
+      allow read, update, delete: if isDirector();
+    }
+
     // Used only by the Ask STARK relay (server side). Nobody signs in to it directly.
     match /askStarkUsage/{id} {
       allow read, write: if false;

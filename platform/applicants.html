@@ -34,10 +34,21 @@ button{cursor:pointer}button.go{background:var(--gold);color:#2A1607;border-colo
 .note{color:var(--mut);padding:30px 0;text-align:center}
 .why{margin:8px 0 0;padding:8px 12px;border-inline-start:3px solid var(--line,#2a3a32);color:var(--mut,#9aa);font-size:13px;line-height:1.5;white-space:pre-wrap}
 .meta a{color:inherit;text-decoration:underline}
+.sheet{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+.sheet table{border-collapse:collapse;width:100%;min-width:1150px;font-size:13px}
+.sheet th{position:sticky;top:0;background:var(--panel2);text-align:start;font:600 10.5px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sheet td{padding:0;border-bottom:1px solid #2a1c1e;border-inline-end:1px solid #2a1c1e;vertical-align:top}
+.sheet td[contenteditable]{padding:8px;outline:none;min-width:70px}
+.sheet td[contenteditable]:focus{background:#2a2110;box-shadow:inset 0 0 0 2px var(--gold)}
+.sheet td.ro{padding:8px;color:var(--mut)}
+.sheet td.saved{background:#123D2A}.sheet td.err{background:#4A1013}
+.sheet td.act{padding:6px;white-space:nowrap}.sheet td.act button{padding:5px 9px;font-size:12px}
+.st{font:600 10.5px Inter;padding:2px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em}
+.st.pending{background:#2a2110;color:#f5d59a}.st.approved{background:#123D2A;color:#8fe3b8}.st.rejected{background:#2a1c1e;color:var(--mut)}
 </style>
 </head>
 <body>
-<header><div class="brand">STARK</div><b>Applicants and club</b><span style="flex:1"></span><a href="/director">Director console</a><a href="/apply" target="_blank">Open the test</a></header>
+<header><div class="brand">STARK</div><b>Applicants, club and lab team</b><span style="flex:1"></span><a href="/director">Director console</a><a href="/apply" target="_blank">Open the test</a></header>
 <main id="app"><div class="note">Loading…</div></main>
 <script src="/firebase-config.js"></script>
 <script type="module">
@@ -50,10 +61,10 @@ const W={automation:[1,3],robotics:[4,1],mechanical:[2,0],twin:[4,3],process:[0,
 const TR={automation:'Automation and PLCs',robotics:'Robotics software',mechanical:'Mechanical design',twin:'Digital twin and software',process:'Process control',unsure:'Not sure yet'};
 const PR={'coop-next':'Co-op · next semester','summer':'Summer internship','coop-summer':'Co-op · summer start'};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let rows=[],club=[],runs=[],mode='app',fProg='',fTrack='',weighted=true;
+let rows=[],club=[],runs=[],lab=[],fLab='',mode='app',fProg='',fTrack='',weighted=true;
 const fit=r=>{const w=W[r.track]||[];let s=0,m=0;(r.rooms||[]).forEach((x,i)=>{const k=w.includes(i)?2:1;s+=x.score*k;m+=100*k});return m?Math.round(s/m*100):0};
-const tabs=()=>`<div class="row" style="margin-bottom:12px"><button class="${mode==='app'?'go':''}" id="tA">Applicants (${rows.length})</button><button class="${mode==='club'?'go':''}" id="tC">Club (${club.length})</button></div>`;
-const wire=()=>{document.getElementById('tA').onclick=()=>{mode='app';view()};document.getElementById('tC').onclick=()=>{mode='club';view()}};
+const tabs=()=>`<div class="row" style="margin-bottom:12px"><button class="${mode==='app'?'go':''}" id="tA">Applicants (${rows.length})</button><button class="${mode==='club'?'go':''}" id="tC">Club (${club.length})</button><button class="${mode==='lab'?'go':''}" id="tL">Lab team (${lab.length})</button></div>`;
+const wire=()=>{document.getElementById('tA').onclick=()=>{mode='app';view()};document.getElementById('tC').onclick=()=>{mode='club';view()};document.getElementById('tL').onclick=()=>{mode='lab';view()}};
 function clubView(){
   const by={};runs.forEach(r=>{const k=(r.email||'').toLowerCase();(by[k]=by[k]||[]).push(r)});
   const list=club.map(m=>{const rs=by[(m.email||'').toLowerCase()]||[];const best=rs.reduce((a,r)=>!a||r.total>a.total?r:a,null);return{...m,n:rs.length,best}}).sort((a,b)=>(b.best?b.best.total:-1)-(a.best?a.best.total:-1)||b.at-a.at);
@@ -68,8 +79,43 @@ function clubView(){
   document.getElementById('csv').onclick=async e=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
     const txt=['name,email,phone,university,major,year,gpa,graduation,cv,why,area,best,runs,joined'].concat(list.map(m=>[m.name,m.email,m.phone,m.uni,m.major,m.year,m.gpa,m.grad,m.cv,m.why,TR[m.track]||m.track,m.best?m.best.total:'',m.n,new Date(m.at).toISOString().slice(0,10)].map(q).join(','))).join('\n');
     try{await navigator.clipboard.writeText(txt);e.target.textContent='Copied'}catch(_){e.target.textContent='Copy failed'}setTimeout(()=>e.target.textContent='Copy as CSV',1600)}}
+
+// Lab team registrations: an editable sheet. Click a cell, type, and it saves when you leave the cell.
+const COLS=[['name','Name'],['phone','Mobile'],['sid','Student ID'],['college','College'],['major','Major'],['grad','Grad year'],['uemail','University email'],['labs','Labs']];
+function labView(){
+  const list=lab.filter(r=>!fLab||(r.status||'pending')===fLab).sort((a,b)=>((a.status||'pending')==='pending'?0:1)-((b.status||'pending')==='pending'?0:1)||b.at-a.at);
+  const c=k=>lab.filter(r=>(r.status||'pending')===k).length;
+  app.innerHTML=tabs()+`<div class="stats"><div class="stat"><b>${lab.length}</b><span>registered</span></div><div class="stat"><b>${c('pending')}</b><span>waiting for approval</span></div><div class="stat"><b>${c('approved')}</b><span>approved</span></div><div class="stat"><b>${c('rejected')}</b><span>not approved</span></div></div>
+  <div class="row"><select id="fl"><option value="">All</option>${['pending','approved','rejected'].map(k=>`<option value="${k}" ${fLab===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select><span style="color:var(--mut);font-size:12.5px">Click any cell to edit. It saves when you leave the cell. Labs are separated by commas.</span><span style="flex:1"></span><button id="csv">Copy as CSV</button></div>
+  ${list.length?`<div class="sheet"><table><tr><th>#</th>${COLS.map(x=>`<th>${x[1]}</th>`).join('')}<th>Personal email (sign-in)</th><th>Status</th><th></th></tr>
+   ${list.map((r,i)=>`<tr data-id="${esc(r.id)}"><td class="ro">${i+1}</td>${COLS.map(([k])=>`<td contenteditable="plaintext-only" spellcheck="false" data-k="${k}">${esc(k==='labs'?(r.labs||[]).join(', '):r[k])}</td>`).join('')}
+    <td class="ro mono">${esc(r.email)}</td><td class="ro"><span class="st ${esc(r.status||'pending')}">${esc(r.status||'pending')}</span></td>
+    <td class="act">${(r.status||'pending')!=='approved'?`<button class="go" data-a="approve">Approve</button> `:''}${(r.status||'pending')!=='rejected'?`<button data-a="reject">${(r.status||'pending')==='approved'?'Remove access':'Not approved'}</button>`:`<button data-a="pending">Restore</button>`}</td></tr>`).join('')}</table></div>`
+   :'<div class="note">No registrations yet. Share: stark-91dfe.web.app/apply?lab</div>'}
+  <p style="color:var(--mut);font-size:12px;margin-top:14px">Approve gives the student access to the lab platform with their personal email, and adds them to the team list. If you change an approved student's name here, change it on the People page too.</p>`;
+  wire();document.getElementById('fl').onchange=e=>{fLab=e.target.value;view()};
+  app.querySelectorAll('.sheet td[data-k]').forEach(td=>{
+    td.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();td.blur()}if(e.key==='Escape'){td.textContent=td.dataset.v;td.blur()}};
+    td.dataset.v=td.textContent;
+    td.onblur=async()=>{const t=td.textContent.trim();if(t===td.dataset.v)return;const id=td.closest('tr').dataset.id,k=td.dataset.k,r=lab.find(x=>x.id===id);
+      const val=k==='labs'?t.split(',').map(x=>x.trim()).filter(Boolean).slice(0,10):t.slice(0,k==='grad'?10:k==='phone'||k==='sid'?20:k==='uemail'?120:80);
+      try{await FS.updateDoc(FS.doc(fs,'lab_reg',id),{[k]:val});r[k]=val;td.dataset.v=t;td.className='saved';setTimeout(()=>td.className='',900)}
+      catch(e){td.className='err';td.title='Not saved: '+(e.code||e.message)}}});
+  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const id=b.closest('tr').dataset.id,r=lab.find(x=>x.id===id),a=b.dataset.a;b.disabled=true;
+    try{const em=(r.email||'').toLowerCase();
+      if(a==='approve'){await FS.setDoc(FS.doc(fs,'members',em),{name:r.name,role:'member',by:auth.currentUser.email,at:Date.now()});
+        const tref=FS.doc(fs,'stark','team'),ts=await FS.getDoc(tref),team=ts.exists()&&Array.isArray(ts.data().v)?ts.data().v:[];
+        if(!team.includes(r.name))await FS.setDoc(tref,{v:[...team,r.name],by:auth.currentUser.email,at:Date.now()})}
+      if(a==='reject'&&r.status==='approved'){await FS.deleteDoc(FS.doc(fs,'members',em))}
+      const s=a==='approve'?'approved':a==='reject'?'rejected':'pending';
+      await FS.updateDoc(FS.doc(fs,'lab_reg',id),{status:s});r.status=s}
+    catch(e){alert('Could not save: '+(e.code||e.message))}view()});
+  document.getElementById('csv').onclick=async e=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const txt=['name,mobile,student_id,college,major,grad_year,personal_email,university_email,labs,status,registered'].concat(list.map(r=>[r.name,r.phone,r.sid,r.college,r.major,r.grad,r.email,r.uemail,(r.labs||[]).join('; '),r.status||'pending',new Date(r.at).toISOString().slice(0,10)].map(q).join(','))).join('\n');
+    try{await navigator.clipboard.writeText(txt);e.target.textContent='Copied'}catch(_){e.target.textContent='Copy failed'}setTimeout(()=>e.target.textContent='Copy as CSV',1600)}}
 function view(){
   if(mode==='club')return clubView();
+  if(mode==='lab')return labView();
   const list=rows.filter(r=>(!fProg||r.prog===fProg)&&(!fTrack||r.track===fTrack)).map(r=>({...r,fit:fit(r)})).sort((a,b)=>weighted?b.fit-a.fit||b.total-a.total:b.total-a.total);
   const n=rows.length,avg=n?Math.round(rows.reduce((a,r)=>a+r.total,0)/n):0;
   app.innerHTML=tabs()+`<div class="stats"><div class="stat"><b>${n}</b><span>applications</span></div><div class="stat"><b>${avg}</b><span>average score / 500</span></div><div class="stat"><b>${rows.filter(r=>r.status==='short').length}</b><span>shortlisted</span></div><div class="stat"><b>${rows.filter(r=>r.total>=350).length}</b><span>scored 350 or more</span></div></div>
@@ -93,7 +139,7 @@ function view(){
     try{await navigator.clipboard.writeText(txt);e.target.textContent='Copied'}catch(_){e.target.textContent='Copy failed'}setTimeout(()=>e.target.textContent='Copy as CSV',1600)};
 }
 async function loadAll(){app.innerHTML='<div class="note">Loading applications…</div>';
-  try{const [a,c,r]=await Promise.all(['applicants','club','club_runs'].map(n=>FS.getDocs(FS.collection(fs,n))));const m=x=>x.docs.map(d=>({id:d.id,...d.data()}));rows=m(a);club=m(c);runs=m(r);view()}
+  try{const [a,c,r,l]=await Promise.all(['applicants','club','club_runs','lab_reg'].map(n=>FS.getDocs(FS.collection(fs,n))));const m=x=>x.docs.map(d=>({id:d.id,...d.data()}));rows=m(a);club=m(c);runs=m(r);lab=m(l);if(/[?&]lab\b/.test(location.search))mode='lab';view()}
   catch(e){app.innerHTML=`<div class="note">This page is for the director only.<br><span class="mono">${esc(e.code||e.message)}</span><br><br><button id="so">Sign out</button></div>`;document.getElementById('so').onclick=()=>AU.signOut(auth)}}
 AU.onAuthStateChanged(auth,u=>{if(u)loadAll();else{app.innerHTML='<div class="note">Sign in with the director account.<br><br><button class="go" id="si">Sign in with Google</button></div>';
   document.getElementById('si').onclick=()=>AU.signInWithPopup(auth,new AU.GoogleAuthProvider()).catch(e=>alert(e.message))}});
