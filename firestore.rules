@@ -11,6 +11,8 @@ service cloud.firestore {
     function isOwner() { return signedIn() && exists(ownerPath()) && get(ownerPath()).data.uid == request.auth.uid; }
     function isMember() { return signedIn() && (isOwner() || exists(memberPath())); }
     function isDirector() { return isOwner() || (isMember() && get(memberPath()).data.role == 'director'); }
+    // Admins (e.g. the Labs Management lead) approve lab registrations and add Members, nothing more.
+    function isAdmin() { return signedIn() && exists(memberPath()) && get(memberPath()).data.role == 'admin'; }
 
     match /config/owner {
       allow read: if signedIn();
@@ -21,18 +23,22 @@ service cloud.firestore {
     }
 
     match /members/{email} {
-      allow read: if isDirector() || (signedIn() && email == myEmail());
-      allow create, update: if isDirector()
-                    && request.resource.data.role in ['member', 'director']
+      allow read: if isDirector() || isAdmin() || (signedIn() && email == myEmail());
+      allow create: if (isDirector() && request.resource.data.role in ['member', 'admin', 'director']
+                        || isAdmin() && request.resource.data.role == 'member')
                     && request.resource.data.name is string;
-      allow delete: if isDirector();
+      allow update: if (isDirector() && request.resource.data.role in ['member', 'admin', 'director']
+                        || isAdmin() && resource.data.role == 'member' && request.resource.data.role == 'member')
+                    && request.resource.data.name is string;
+      allow delete: if isDirector() || (isAdmin() && resource.data.role == 'member');
     }
 
     // Platform data, one document per collection (items, missions, bookings, ...).
-    // Clearances, the clearance list, the team list and settings are director-only.
+    // Clearances, the clearance list, the team list, the org chart and settings are director-only
+    // (admins may add names to the team list when they approve someone).
     match /stark/{key} {
       allow read: if isMember();
-      allow write: if isMember() && (isDirector() || !(key in ['clear', 'skills', 'team', 'config']));
+      allow write: if isMember() && (isDirector() || !(key in ['clear', 'skills', 'team', 'config', 'org']) || (key == 'team' && isAdmin()));
     }
 
     match /smartlab_snaps/{day} {
@@ -94,7 +100,8 @@ service cloud.firestore {
                     && request.resource.data.uemail is string && request.resource.data.uemail.size() <= 120
                     && request.resource.data.labs is list && request.resource.data.labs.size() <= 10
                     && id.size() <= 120;
-      allow read, update, delete: if isDirector();
+      allow read, update: if isDirector() || isAdmin();
+      allow delete: if isDirector();
     }
 
     // Used only by the Ask STARK relay (server side). Nobody signs in to it directly.

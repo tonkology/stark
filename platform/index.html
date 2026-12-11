@@ -1424,10 +1424,10 @@ if(false){const n=prompt(t('enterName'));if(n&&n.trim()){cfg.device=n.trim();sav
 
 /* ================= STARK cloud: Firebase Auth (Google) + Firestore ================= */
 const FBV='10.12.2';
-let cloud=null,me=null,isDir=false,lastSent={},bootState='loading',bootMsg='',MEMBERS=[],pendRender=false,renderT=null;
-const OWNER_KEYS=['clear','skills','team','config'],CFG_KEYS=['relay','relayKey'],SKIP_KEYS=['adminHash','pins','rev'];
-Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
-Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
+let cloud=null,me=null,isDir=false,isAdm=false,lastSent={},bootState='loading',bootMsg='',MEMBERS=[],pendRender=false,renderT=null;
+const OWNER_KEYS=['clear','skills','team','config','org'],CFG_KEYS=['relay','relayKey'],SKIP_KEYS=['adminHash','pins','rev'];
+Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",admin:"مشرف إداري",orgT:"الهيكل التنظيمي",orgDir:"مدير المعامل",orgLead:"قائد الفريق",orgMem:"الأعضاء (افصل بفاصلة)",orgOpen:"مفتوح للانضمام",orgHint:"اكتب الأسماء كما تظهر في المنصة، وافصل بينها بفاصلة.",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
+Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",admin:"Admin",orgT:"Org chart",orgDir:"Labs director",orgLead:"Team lead",orgMem:"Members (comma-separated)",orgOpen:"Open to join",orgHint:"Type names as they appear on the platform, separated by commas.",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
 const GLOGO='<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
 function authed(){return !!me}
 function vLogin(){
@@ -1467,13 +1467,47 @@ async function addMember(){const v=k=>document.getElementById(k).value.trim();co
   TK();if(!db.team.includes(n))db.team.push(n);log(e,'👥 '+t('addMember'),n);save();await loadMembers();render()}
 async function rmMember(n){const m=MEMBERS.find(x=>x.name===n);if(m){try{await cloud.FS.deleteDoc(cloud.FS.doc(cloud.fs,'members',m.email))}catch(e){return alert(e.code||e.message)}}
   TK();db.team=db.team.filter(k=>k!==n);save();await loadMembers();render()}
+/* ================= org chart ================= */
+const ORG_SEED={depts:[
+ {k:'labs',ar:'إدارة المعامل',en:'Labs Management',scopeAr:'المخزون، السلامة، الموقع، جدولة المعامل',scopeEn:'Inventory, safety, website, scheduling',lead:'أنمار',members:['عبدالملك','شعيب']},
+ {k:'prog',ar:'إدارة البرامج والأنشطة',en:'Programs & Activities',scopeAr:'الفعاليات والدورات الداخلية والخارجية وتسويقها',scopeEn:'Internal and external events and courses, and their marketing',lead:'آية',members:['مهدي','عبدالملك']},
+ {k:'tech',ar:'الإدارة التقنية للمعامل',en:'Technical Department',scopeAr:'تشغيل المعامل التسعة وتطويرها',scopeEn:'Running and developing the nine labs',lead:'',members:[],teams:[
+  {ar:'معمل المواطير',en:'Motors',lead:'',members:['حسان البوشي']},
+  {ar:'معمل عمليات الإنتاج',en:'Production Operations',lead:'',members:[]},
+  {ar:'معمل الإلكترونيات',en:'Electronics',lead:'',members:[]},
+  {ar:'معمل الهيدروليك',en:'Hydraulics & Pneumatics',lead:'',members:[]},
+  {ar:'معمل الكيمياء',en:'Chemistry & Process Control',lead:'',members:['رزين','وليد زكي']},
+  {ar:'خط الإنتاج المرن',en:'Flexible Manufacturing System',lead:'',members:[]},
+  {ar:'معمل الـCNC',en:'CNC',lead:'',members:['عمر بفلح','بسام سكر','حمزة أبو عسكر','هبة الله الجفري','سلطان فلمبان']},
+  {ar:'التوأم الرقمي',en:'Digital Twin',lead:'',members:[]},
+  {ar:'معمل القياسات',en:'Measurements',lead:'',members:['وعد','أرين','دانة']}]}]};
+function ORG(){if(!db.org||!Array.isArray(db.org.depts)){db.org=JSON.parse(JSON.stringify(ORG_SEED));if(isDir)save()}return db.org}
+const oN=x=>lang==='ar'?x.ar:x.en;
+const oPeople=(lead,ms)=>`${lead?`<span class="pill" style="cursor:default;background:var(--g1);color:#fff;border-color:var(--g1)">★ ${esc(lead)}</span>`:''}${(ms||[]).map(n=>`<span class="pill" style="cursor:default">${esc(n)}</span>`).join('')}${!lead&&!(ms||[]).length?`<span class="tm">${t('orgOpen')}</span>`:''}`;
+function vOrg(){const o=ORG();
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">🏛 ${t('orgT')}</h2>${isDir?`<button class="btn sec sm" onclick="orgEdit()">${t('edit')}</button>`:''}</div>
+   <div class="tm" style="margin:4px 0 6px">${t('orgDir')}: ${lang==='ar'?'د. محمد تنكل':'Dr. Mohammed Tonkal'}</div>
+   ${o.depts.map(d=>`<div style="border-top:1px solid var(--g4);padding-top:10px;margin-top:10px"><div class="tt" style="font-weight:800">${esc(oN(d))}</div>
+     <div class="tm" style="margin:2px 0 6px">${esc(lang==='ar'?d.scopeAr:d.scopeEn)}</div>${d.teams?(d.lead?oPeople(d.lead,[]):''):oPeople(d.lead,d.members)}
+     ${d.teams?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">${d.teams.map((tm,i)=>`<div style="border:1px solid var(--g4);border-radius:10px;padding:8px"><div class="tm" style="font-weight:700;color:var(--g1)">${i+1}. ${esc(oN(tm))}</div><div style="margin-top:4px">${oPeople(tm.lead,tm.members)}</div></div>`).join('')}</div>`:''}</div>`).join('')}
+   <div class="tm" style="margin-top:10px">★ ${t('orgLead')}</div></div>`}
+const splitN=s=>String(s||'').split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
+function orgEdit(){if(!isDir)return alert(t('dirOnly'));const o=ORG();let i=0;const f=(x,id)=>`<label class="f">★ ${t('orgLead')}</label><input id="og_l${id}" value="${esc(x.lead||'')}">
+   ${x.teams&&id.indexOf('_')<0?'':`<label class="f">${t('orgMem')}</label><textarea id="og_m${id}" rows="2">${esc((x.members||[]).join('، '))}</textarea>`}`;
+  sheet(`<h3>🏛 ${t('orgT')}</h3><div class="tm" style="margin-bottom:8px">${t('orgHint')}</div>
+   ${o.depts.map((d,di)=>`<h4 class="sec">${esc(oN(d))}</h4>${f(d,''+di)}${d.teams?d.teams.map((tm,ti)=>`<div style="margin:8px 0 0 10px"><b class="tm">${ti+1}. ${esc(oN(tm))}</b>${f(tm,di+'_'+ti)}</div>`).join(''):''}`).join('')}
+   <div class="row" style="margin-top:14px"><button class="btn sm" onclick="orgSave()">${t('save')}</button><button class="btn sec sm" onclick="closeM()">${t('cancel')}</button></div>`)}
+function orgSave(){const o=ORG(),g=id=>{const e=document.getElementById(id);return e?e.value:null};
+  o.depts.forEach((d,di)=>{d.lead=(g('og_l'+di)||'').trim();if(!d.teams)d.members=splitN(g('og_m'+di));
+    (d.teams||[]).forEach((tm,ti)=>{tm.lead=(g('og_l'+di+'_'+ti)||'').trim();tm.members=splitN(g('og_m'+di+'_'+ti))})});
+  save();closeM();render()}
 function vPeople(){const ms=monthStart(),byName={};MEMBERS.forEach(m=>byName[m.name]=m);
-  return (isDir?`<div class="card"><h2>📋 Registrations</h2><div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="/applicants?lab">Lab team approvals</a><a class="btn sec" style="text-decoration:none" href="/applicants">Applicants and club</a></div></div>`:'')+`<div class="card"><h2>👥 ${t('addMember')}</h2>
+  return vOrg()+(isDir||isAdm?`<div class="card"><h2>📋 ${lang==='ar'?'التسجيلات':'Registrations'}</h2><div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="/applicants?lab">${lang==='ar'?'اعتماد فريق المعامل':'Lab team approvals'}</a>${isDir?`<a class="btn sec" style="text-decoration:none" href="/applicants">${lang==='ar'?'المتقدمون والنادي':'Applicants and club'}</a>`:''}</div></div>`:'')+`<div class="card"><h2>👥 ${t('addMember')}</h2>
    <div class="duo"><div><label class="f">${t('memberName')}</label><input id="tm_new"></div><div><label class="f">${t('gmail')}</label><input id="tm_email" type="email" style="direction:ltr" placeholder="name@gmail.com"></div></div>
-   <label class="f">${t('roleL')}</label><select id="tm_role"><option value="member">${t('member')}</option><option value="director">${t('director')}</option></select>
+   <label class="f">${t('roleL')}</label><select id="tm_role"><option value="member">${t('member')}</option><option value="admin">${t('admin')}</option><option value="director">${t('director')}</option></select>
    <div class="row" style="margin-top:10px"><button class="btn" onclick="addMember()">＋ ${t('addMember')}</button></div></div>
   <div class="card">${people().length?people().map(n=>{const ts=db.tasks.filter(x=>x.assignee===n),rq=db.creq.filter(r=>r.name===n).length,m=byName[n];
-    return `<div class="rowx" style="cursor:pointer" onclick="personSheet('${jsq(n)}')"><div><div class="tt"><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)} ${m?`<span class="role">${t(m.role==='director'?'director':'member')}</span>`:(n===ME()?`<span class="role">${t('director')}</span>`:'')}${rq?` <span class="tag tg-out">🎖 ${rq}</span>`:''}</div>
+    return `<div class="rowx" style="cursor:pointer" onclick="personSheet('${jsq(n)}')"><div><div class="tt"><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)} ${m?`<span class="role">${t(m.role==='director'?'director':m.role==='admin'?'admin':'member')}</span>`:(n===ME()?`<span class="role">${t('director')}</span>`:'')}${rq?` <span class="tag tg-out">🎖 ${rq}</span>`:''}</div>
      <div class="tm">${m?esc(m.email)+' · ':''}${t('openT')} ${ts.filter(x=>x.status==='todo'||x.status==='doing').length} · ${t('tDone')} ${ts.filter(x=>x.status==='done').length} · ${hoursOf(n,ms).toFixed(1)} h · 🎖 ${db.skills.filter(s=>isCleared(n,s.id)).length}</div></div><span>›</span></div>`}).join(''):'<div class="empty">—</div>'}</div>`}
 function vData(){const ss=window.__ss||['off',''],u=cloud&&cloud.auth.currentUser;
   return `<div class="card"><h2>👤 ${t('account')}</h2><div class="who">${u&&u.photoURL?`<img src="${esc(u.photoURL)}" alt="">`:''}<div><b>${esc(ME())}</b><div class="hint" style="direction:ltr;text-align:start">${esc(me?me.email:'')}</div></div></div>
@@ -1499,7 +1533,7 @@ async function cloudBoot(){
         let ow=await FS.getDoc(oref);
         if(!ow.exists()){try{await FS.setDoc(oref,{uid:u.uid,at:Date.now()})}catch(e){}ow=await FS.getDoc(oref)}
         let mem=null;isDir=ow.exists()&&ow.data().uid===u.uid;
-        if(!isDir){const ms=await FS.getDoc(FS.doc(fs,'members',email));if(!ms.exists()){bootState='noaccess';bootMsg=email;me=null;render();return}mem=ms.data();isDir=mem.role==='director'}
+        if(!isDir){const ms=await FS.getDoc(FS.doc(fs,'members',email));if(!ms.exists()){bootState='noaccess';bootMsg=email;me=null;render();return}mem=ms.data();isDir=mem.role==='director';isAdm=mem.role==='admin'}
         const want=isDir?'director':'intern';
         if(MODE!==want){location.replace(isDir?'director.html':'index.html');return}
         me={email,uid:u.uid};cfg.device=(mem&&mem.name)||u.displayName||email;cfg.authed=cfg.device;saveCfg();unlocked=true;

@@ -410,7 +410,7 @@ function startPractice(){Object.assign(S,{seed:(Math.random()*2**31)|0,t0:now(),
 
 /* ---------------- lab team registration (code skips the test) ---------------- */
 const LAB_HASH='7f32a092f2b4f776871a8947cf111a158014ffa4f8a915cc82cfb66e634074c0';
-const LABS=['Motors','Electronics','Hydraulics & Pneumatics','Process Control & Chemistry','Flexible Manufacturing System (FMS)','CNC','Digital Twin'];
+const LABS=['Motors','Production Operations','Electronics','Hydraulics & Pneumatics','Chemistry & Process Control','Flexible Manufacturing System (FMS)','CNC','Digital Twin','Measurements'];
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function codeOk(c){try{return await sha(String(c||'').trim().toUpperCase())===LAB_HASH}catch(e){return false}}
 function labCode(){$('pTime').hidden=true;$('pRoom').hidden=true;
@@ -433,7 +433,7 @@ function labForm(){$('pTime').hidden=true;$('pRoom').hidden=true;
     <div><label class="f" for="l_email">Personal email (Gmail, used to sign in to the platform)</label><input id="l_email" type="email" autocomplete="email" maxlength="120" style="direction:ltr"></div>
     <div><label class="f" for="l_uemail">University email</label><input id="l_uemail" type="email" maxlength="120" placeholder="@stu.kau.edu.sa" style="direction:ltr"></div>
    </div>
-   <label class="f" style="margin-top:16px">Which labs are you interested in? Choose all that apply.</label>
+   <label class="f" style="margin-top:16px">Which lab teams would you like to join? Choose all that apply.</label>
    <div class="row" id="l_labs">${LABS.map((l,i)=>`<label class="sw" data-i="${i}"><input type="checkbox" value="${esc(l)}" style="width:auto;margin:0"> ${esc(l)}</label>`).join('')}</div>
    <label class="row" style="margin-top:14px;font-size:13px;color:var(--mut);align-items:flex-start"><input type="checkbox" id="l_ok" style="width:auto;margin-top:3px"> <span style="flex:1">I agree that SMART Lab stores these details to manage the lab team.</span></label>
    <div class="msg no" id="l_msg"></div>
