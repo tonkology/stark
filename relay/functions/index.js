@@ -4,7 +4,7 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
-const { handleAsk } = require('./ask');
+const { handleAsk, handleExperiment } = require('./ask');
 
 admin.initializeApp();
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
@@ -61,7 +61,9 @@ exports.askStark = onRequest(
     if (!(await bump('team', TEAM_PER_DAY))) return res.status(429).json({ error: 'Daily limit for the team reached' });
     if (!(await bump('u_' + user, PER_USER_PER_DAY))) return res.status(429).json({ error: 'Your daily limit is reached. Try again tomorrow.' });
     try {
-      const out = await handleAsk({ ...body, role }, { apiKey: ANTHROPIC_API_KEY.value() });
+      const out = body.mode === 'experiment'
+        ? await handleExperiment(body, { apiKey: ANTHROPIC_API_KEY.value() })
+        : await handleAsk({ ...body, role }, { apiKey: ANTHROPIC_API_KEY.value() });
       if (out.error) return res.status(out.status).json({ error: out.error });
       return res.json({ answer: out.answer });
     } catch (e) {

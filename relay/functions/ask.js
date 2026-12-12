@@ -132,4 +132,68 @@ async function handleAsk(body, { apiKey, fetchImpl = fetch }) {
   return { status: 200, answer: sanitize(raw, !!body.cleared || body.role === 'director', body.role, photosOf(body).length) };
 }
 
-module.exports = { handleAsk, buildRequest, sanitize, cleanHistory, parseReply, MODEL };
+
+// ---- Experiment writer: turns a title and rough notes into a full experiment card ----
+const EXP_SYSTEM = `You help engineering students at the King Abdulaziz University industrial automation labs (FESTO MPS stations, Siemens PLCs and drives, pneumatics and hydraulics, sensors and process control, CNC, robots, digital twins) write up a lab experiment or workshop as a clear, reusable card.
+You get the experiment title, the lab team, the student's rough notes, any fields already written, and sometimes photos of the setup.
+
+Rules:
+1. Write only what the notes, photos and standard practice for this kind of equipment support. Never invent part numbers, model numbers, addresses, voltages or settings that were not given; write a placeholder like [check on the nameplate] instead.
+2. Keep what the student already wrote; improve its wording and fill the gaps, do not throw it away.
+3. Steps: numbered, one action per line, safe order, isolation before wiring, ending with how to verify the result. At most 12 steps.
+4. Include the safety measures and PPE that this experiment really needs inside the steps or tools, briefly.
+5. Write in the language given in LANG ("ar" = clear Modern Standard Arabic, keep technical terms and labels in English; "en" = English).
+6. Be concise: tools and skills as short comma-separated lists, outcomes and value as 1 to 3 sentences each.
+
+Reply with ONE JSON object and nothing else:
+{"tools": "devices, tools and requirements, comma-separated",
+ "skills": "skills required and gained, comma-separated",
+ "steps": "1) ...\\n2) ...",
+ "outcomes": "what the student should see or produce",
+ "value": "where this is used in real plants and why it matters to employers",
+ "level": "beg" | "int" | "adv" | "exp",
+ "notes": "one short line on anything the student must still check or add"}`;
+
+function buildExperimentRequest(body) {
+  const cur = body.current || {};
+  const text = [
+    `LANG: ${body.lang === 'ar' ? 'ar' : 'en'}`,
+    `TITLE: ${clip(body.title, 200)}`,
+    `LAB TEAM: ${clip(body.team, 120) || 'not specified'}`,
+    `ROUGH NOTES: ${clip(body.notes, 3000) || 'none'}`,
+    'ALREADY WRITTEN:',
+    ...['tools', 'skills', 'steps', 'outcomes', 'value'].map(k => `${k}: ${clip(cur[k], 2000) || '(empty)'}`),
+    `PHOTOS: ${photosOf(body).length}`,
+  ].join('\n');
+  const content = [];
+  photosOf(body).slice(0, 3).forEach((data, i) => {
+    content.push({ type: 'text', text: `Photo ${i + 1}:` });
+    content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
+  });
+  content.push({ type: 'text', text });
+  return { model: MODEL, max_tokens: 3000, system: EXP_SYSTEM, messages: [{ role: 'user', content }] };
+}
+
+async function handleExperiment(body, { apiKey, fetchImpl = fetch }) {
+  if (!body || !clip(body.title, 200).trim()) return { status: 400, error: 'Missing experiment title' };
+  const raw0 = Array.isArray(body.images) ? body.images : [];
+  if (raw0.length > 3) return { status: 413, error: 'At most 3 photos' };
+  if (raw0.some(x => typeof x !== 'string' || x.length > MAX_IMAGE_B64)) return { status: 413, error: 'Photo is too large' };
+  const r = await fetchImpl('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(buildExperimentRequest(body)),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return { status: 502, error: 'Assistant error: ' + clip(data && data.error && data.error.message, 200) };
+  const txt = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  const raw = parseReply(txt);
+  if (!raw) return { status: 502, error: 'The assistant reply could not be read. Try again.' };
+  return { status: 200, answer: {
+    tools: clip(raw.tools, 1500), skills: clip(raw.skills, 1500), steps: clip(raw.steps, 5000),
+    outcomes: clip(raw.outcomes, 1500), value: clip(raw.value, 1500),
+    level: ['beg', 'int', 'adv', 'exp'].includes(raw.level) ? raw.level : 'beg', notes: clip(raw.notes, 300),
+  } };
+}
+
+module.exports = { handleAsk, buildRequest, sanitize, cleanHistory, parseReply, handleExperiment, buildExperimentRequest, MODEL };

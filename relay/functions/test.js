@@ -51,4 +51,13 @@ const fake = reply => async (url, opt) => {
   out = await handleAsk({ question: 'q', image: 'AAAA' }, { apiKey: 'k', fetchImpl: fake(good) });
   assert.equal(fake.last.messages[0].content[0].type, 'image', 'old single-photo clients still work');
   console.log('relay logic: all checks passed');
+  // experiment writer
+  const { handleExperiment } = require('./ask');
+  const expReply = '{"tools":"S7-1500, KTP700","skills":"Ladder logic","steps":"1) Isolate\\n2) Wire","outcomes":"Lights cycle","value":"Traffic control","level":"zz","notes":"check model"}';
+  out = await handleExperiment({ title: 'PLC traffic light', team: 'CNC', notes: 'timers', lang: 'ar', current: { tools: 'PLC' } }, { apiKey: 'k', fetchImpl: fake(expReply) });
+  assert.equal(out.status, 200); assert.equal(out.answer.level, 'beg'); assert.ok(out.answer.steps.includes('Isolate'));
+  assert.ok(fake.last.system.includes('experiment')); assert.ok(fake.last.messages[0].content.at(-1).text.includes('tools: PLC'));
+  out = await handleExperiment({ title: ' ' }, { apiKey: 'k', fetchImpl: fake(expReply) }); assert.equal(out.status, 400);
+  out = await handleExperiment({ title: 't' }, { apiKey: 'k', fetchImpl: fake('nope') }); assert.equal(out.status, 502);
+  console.log('experiment writer ok');
 })().catch(e => { console.error(e); process.exit(1); });

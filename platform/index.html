@@ -1311,8 +1311,8 @@ function openExp(id){const x=EXPS().find(e=>e.id===id);if(!x)return;const A=lang
    ${Lk('📐',A?'الرسومات والمخططات':'Figures & diagrams',x.figs)}${Lk('🎬',A?'صور وفيديو للتسويق':'Media for marketing',x.media)}
    <div class="hint" style="margin-top:8px">${A?'آخر تعديل':'Last edit'}: ${esc(x.by||'—')} · ${fdate(x.at)}</div>
    <div class="row" style="margin-top:14px">${canTeam(x.team)||x.owner===ME()?`<button class="btn sm" onclick="expForm('${x.id}')">${t('edit')}</button>`:''}<button class="btn sec sm" onclick="closeM()">${t('cancel')}</button>${isDir||isAdm?`<button class="btn dang sm" style="margin-inline-start:auto" onclick="delExp('${x.id}')">${t('del')}</button>`:''}</div>`)}
-function expForm(id){const x=id?EXPS().find(e=>e.id===id):{team:exTeam||(allTeams().find(z=>canTeam(z.id))||{}).id,level:'beg',status:'draft',owner:ME()},A=lang==='ar';
-  const ta=(k,lab,v,r)=>`<label class="f">${lab}</label><textarea id="ex_${k}" rows="${r||2}">${esc(v||'')}</textarea>`;
+function expForm(id){expImgs=[];const x=id?EXPS().find(e=>e.id===id):{team:exTeam||(allTeams().find(z=>canTeam(z.id))||{}).id,level:'beg',status:'draft',owner:ME()},A=lang==='ar';
+  const ta=(k,lab,v,r)=>`<label class="f">${lab}</label><textarea id="ex_${k}" dir="auto" rows="${r||2}">${esc(v||'')}</textarea>`;
   const teams=allTeams().filter(z=>canTeam(z.id)||z.id===x.team);
   sheet(`<h3>🔬 ${id?t('edit')+' — '+esc(id):(A?'توثيق تجربة جديدة':'New experiment')}</h3>
    <label class="f">${A?'اسم التجربة / الورشة':'Experiment / workshop title'} *</label><input id="ex_title" value="${esc(x.title||'')}">
@@ -1320,11 +1320,32 @@ function expForm(id){const x=id?EXPS().find(e=>e.id===id):{team:exTeam||(allTeam
     <div><label class="f">👤 ${A?'المسؤول':'Responsible'}</label><select id="ex_owner"><option value="">—</option>${[...new Set([x.owner,...realNames()].filter(Boolean))].map(n=>`<option ${n===x.owner?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>
    <div class="duo"><div><label class="f">${A?'مستوى الصعوبة':'Difficulty'}</label><select id="ex_level">${EXP_LV.map(s=>`<option value="${s[0]}" ${x.level===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select></div>
     <div><label class="f">${A?'الحالة':'Status'}</label><select id="ex_status">${EXP_ST.map(s=>`<option value="${s[0]}" ${x.status===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select></div></div>
+   <div style="border:1px dashed var(--g3);border-radius:10px;padding:10px;margin-top:12px">
+    <label class="f" style="margin-top:0">✨ ${A?'اكتب ملاحظاتك بسرعة والذكاء الاصطناعي يكتب البطاقة':'Jot quick notes and let AI write the card'}</label>
+    <textarea id="ex_ainotes" rows="3" placeholder="${A?'مثال: نبرمج إشارة مرور على S7-1500 بثلاث لمبات وزر طوارئ، الطلاب يتعلمون المؤقتات…':'e.g. traffic light on the S7-1500 with three lamps and an emergency button; students learn timers…'}"></textarea>
+    <div class="row" style="margin-top:6px"><button class="btn sm" id="ex_aib" type="button" onclick="expAI()">✨ ${A?'اكتب بالذكاء الاصطناعي':'Write with AI'}</button>
+     <label class="btn sec sm" style="cursor:pointer">📷 ${A?'صور الإعداد (اختياري)':'Setup photos (optional)'}<input type="file" accept="image/*" multiple hidden onchange="expImgAdd(this)"></label><span class="tm" id="ex_imgn">${expImgs.length?expImgs.length+' / 3':''}</span></div>
+    <div class="tm" id="ex_aim" style="margin-top:6px"></div></div>
    ${ta('tools',A?'الأدوات والأجهزة والمتطلبات':'Tools, devices & requirements',x.tools)}${ta('skills',A?'المهارات المطلوبة والمكتسبة':'Skills required & gained',x.skills)}
    ${ta('steps',A?'خطوات التنفيذ الكاملة':'Full execution steps',x.steps,5)}${ta('outcomes',A?'مخرجات التجربة':'Expected outcomes',x.outcomes)}${ta('value',A?'الفائدة والتطبيق العملي':'Real-world value',x.value)}
    <div class="duo"><div><label class="f">📐 ${A?'رابط الرسومات':'Figures link'}</label><input id="ex_figs" type="url" style="direction:ltr" placeholder="https://" value="${esc(x.figs||'')}"></div>
     <div><label class="f">🎬 ${A?'رابط الصور والفيديو':'Media link'}</label><input id="ex_media" type="url" style="direction:ltr" placeholder="https://" value="${esc(x.media||'')}"></div></div>
    <div class="row" style="margin-top:14px"><button class="btn" onclick="saveExp('${id||''}')">${t('save')}</button><button class="btn sec" onclick="closeM()">${t('cancel')}</button></div>`)}
+async function expAI(){const A=lang==='ar',v=k=>{const e=document.getElementById('ex_'+k);return e?e.value.trim():''},b=document.getElementById('ex_aib'),m=document.getElementById('ex_aim');
+  if(!v('title'))return alert(A?'اكتب اسم التجربة أولاً':'Write the experiment title first');
+  if(!db.relay)return alert(A?'المساعد الذكي غير مفعّل. فعّله من البيانات ← المساعد الذكي.':'The AI assistant is not set up yet (Data → AI assistant).');
+  const filled=['tools','skills','steps','outcomes','value'].some(k=>v(k));
+  b.disabled=true;b.textContent=A?'✨ يكتب…':'✨ Writing…';m.textContent='';
+  try{const payload=JSON.stringify({mode:'experiment',idToken:await cloudToken(),key:db.relayKey||'',user:WHO(),lang,title:v('title'),team:teamLabel(v('team')),notes:v('ainotes'),
+      current:{tools:v('tools'),skills:v('skills'),steps:v('steps'),outcomes:v('outcomes'),value:v('value')},images:expImgs.map(d=>d.split(',')[1])});
+    const j=await askPost(payload),a=j.answer||j;
+    ['tools','skills','steps','outcomes','value'].forEach(k=>{const e=document.getElementById('ex_'+k);if(e&&a[k]){e.value=a[k];e.style.background='var(--g5)'}});
+    const lvE=document.getElementById('ex_level');if(lvE&&a.level&&!filled)lvE.value=a.level;
+    m.textContent=(A?'✨ مسودة من الذكاء الاصطناعي، راجعها وعدّل قبل الحفظ.':'✨ AI draft: review and edit before saving.')+(a.notes?' '+a.notes:'')}
+  catch(e){m.textContent=(A?'تعذّر: ':'Failed: ')+(e.message||e)}
+  b.disabled=false;b.textContent=A?'✨ اكتب بالذكاء الاصطناعي':'✨ Write with AI'}
+let expImgs=[];
+function expImgAdd(inp){const fs=[...inp.files].slice(0,3-expImgs.length);fs.forEach(f=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,1280/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);expImgs.push(c.toDataURL('image/jpeg',.8));const n=document.getElementById('ex_imgn');if(n)n.textContent=expImgs.length+' / 3'};im.src=r.result};r.readAsDataURL(f)});inp.value=''}
 function saveExp(id){const v=k=>{const e=document.getElementById('ex_'+k);return e?e.value.trim():''},url=u=>/^https?:\/\//i.test(u)?u:'';
   if(!v('title')||!v('team'))return alert(t('need'));if(!canTeam(v('team'))&&!(id&&EXPS().find(e=>e.id===id).owner===ME()))return alert(t('dirOnly'));
   const o={title:v('title'),team:v('team'),owner:v('owner'),level:v('level'),status:v('status'),tools:v('tools'),skills:v('skills'),steps:v('steps'),outcomes:v('outcomes'),value:v('value'),figs:url(v('figs')),media:url(v('media')),by:ME(),at:new Date().toISOString()};
