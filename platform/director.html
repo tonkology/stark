@@ -297,6 +297,7 @@ function render(){
   else if(tab==='tasks')m.innerHTML=vTasks();
   else if(tab==='items')m.innerHTML=vItems();
   else if(tab==='exps')m.innerHTML=vExps();
+  else if(tab==='courses')m.innerHTML=vCourses();
   else if(tab==='scan'){m.innerHTML=vScan()}
   else if(tab==='labels')m.innerHTML=vLabels();
   else if(tab==='book')m.innerHTML=vBook();
@@ -1164,7 +1165,7 @@ Object.assign(L.en,{tasks:"Missions",newTask:"New mission",myTasks:"My missions"
  confidence:"Confidence",high:"high",medium:"medium",low:"low",helped:"This helped",suggest:"Suggest as a guide",saveGuide:"Save as approved guide",guideSaved:"Saved to the library",
  demoNote:"Demo answer: the AI assistant is not connected yet. The director connects it in Settings.",notCleared:"You are not cleared for this station: the assistant explains only and gives no power-on steps.",askErr:"Could not reach the assistant",recentAsks:"Earlier questions",
  relay:"AI assistant (Ask STARK)",relayUrl:"Relay URL",relayKey:"Team key",relayHint:"The secret Claude key stays in the relay, never here."});
-const NAVG={exps:'lab',book:'lab',scan:'lab',items:'lab',labels:'lab',logs:'lab',data:MODE==='intern'?'me':'data'};
+const NAVG={courses:'lab',exps:'lab',book:'lab',scan:'lab',items:'lab',labels:'lab',logs:'lab',data:MODE==='intern'?'me':'data'};
 const SKILL_SEED=[
  {id:'safety',en:'Safety induction',ar:'تعريف السلامة',ic:'🦺'},
  {id:'lab1',en:'Pneumatics and hydraulics stations',ar:'محطات النيوماتيك والهيدروليك',ic:'💨',res:0},
@@ -1301,13 +1302,14 @@ function vExps(){const A=lang==='ar',L=EXPS().filter(x=>(!exTeam||x.team===exTea
    <button class="btn sec sm" onclick="expsCsv(this)">⬇ CSV</button></div>
   <div class="stats" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${EXP_ST.map(s=>`<span class="pill" style="cursor:default">${A?s[1]:s[2]}: ${EXPS().filter(x=>x.status===s[0]).length}</span>`).join('')}</div>
   <div class="card">${L.length?L.map(x=>`<div class="rowx" style="cursor:pointer" onclick="openExp('${x.id}')"><div><div class="tt"><b>${esc(x.id)}</b> · ${esc(x.title)}</div>
-    <div class="tm">🏛 ${esc(teamLabel(x.team)||'—')} · ${lv(EXP_LV,x.level)} · ${lv(EXP_ST,x.status)}${x.owner?' · 👤 '+esc(x.owner):''}</div></div><span>›</span></div>`).join(''):`<div class="empty">${A?'لا توجد تجارب موثقة بعد':'No experiments documented yet'}</div>`}</div>
+    <div class="tm">🏛 ${esc(teamLabel(x.team)||'—')} · ${lv(EXP_LV,x.level)} · ${lv(EXP_ST,x.status)}${x.owner?' · 👤 '+esc(x.owner):''}${usedIn(x.id).length?' · 🎓 '+usedIn(x.id).length:''}</div></div><span>›</span></div>`).join(''):`<div class="empty">${A?'لا توجد تجارب موثقة بعد':'No experiments documented yet'}</div>`}</div>
   <div class="tm" style="text-align:center;margin-top:8px">${A?'تصميم بطاقة التجربة: مهدي':'Experiment card designed by Mahdi'}</div>`}
 function openExp(id){const x=EXPS().find(e=>e.id===id);if(!x)return;const A=lang==='ar';
   const B=(ic,k,v)=>v?`<h4 class="sec">${ic} ${k}</h4><div style="white-space:pre-wrap">${esc(v)}</div>`:'';
   const Lk=(ic,k,v)=>v?`<div class="hint" style="margin-top:4px">${ic} ${k}: <a href="${esc(v)}" target="_blank" rel="noopener">${A?'فتح':'Open'}</a></div>`:'';
   sheet(`<h3>🔬 ${esc(x.title)}</h3><div class="hint">${esc(x.id)} · 🏛 ${esc(teamLabel(x.team)||'—')} · ${lv(EXP_LV,x.level)} · <b>${lv(EXP_ST,x.status)}</b>${x.owner?' · 👤 '+esc(x.owner):''}</div>
    ${B('🧰',A?'الأدوات والأجهزة':'Tools & devices',x.tools)}${B('🎯',A?'المهارات':'Skills',x.skills)}${B('🪜',A?'خطوات التنفيذ':'Steps',x.steps)}${B('✅',A?'المخرجات':'Outcomes',x.outcomes)}${B('🏭',A?'الفائدة والتطبيق الصناعي':'Industry value',x.value)}
+   ${usedIn(x.id).length?`<h4 class="sec">🎓 ${A?'مستخدمة في':'Used in'}</h4>${usedIn(x.id).map(c=>`<span class="pill" onclick="openCrs('${c.id}')">${esc(c.code||c.id)} · ${esc(c.title)}</span>`).join('')}`:''}
    ${Lk('📐',A?'الرسومات والمخططات':'Figures & diagrams',x.figs)}${Lk('🎬',A?'صور وفيديو للتسويق':'Media for marketing',x.media)}
    <div class="hint" style="margin-top:8px">${A?'آخر تعديل':'Last edit'}: ${esc(x.by||'—')} · ${fdate(x.at)}</div>
    <div class="row" style="margin-top:14px">${canTeam(x.team)||x.owner===ME()?`<button class="btn sm" onclick="expForm('${x.id}')">${t('edit')}</button>`:''}<button class="btn sec sm" onclick="closeM()">${t('cancel')}</button>${isDir||isAdm?`<button class="btn dang sm" style="margin-inline-start:auto" onclick="delExp('${x.id}')">${t('del')}</button>`:''}</div>`)}
@@ -1353,7 +1355,75 @@ function saveExp(id){const v=k=>{const e=document.getElementById('ex_'+k);return
   save();closeM();render();openExp(id)}
 function delExp(id){if(!(isDir||isAdm))return;if(!confirm(lang==='ar'?'حذف هذه التجربة؟':'Delete this experiment?'))return;db.exps=EXPS().filter(e=>e.id!==id);save();closeM();render()}
 function expsCsv(b){csvCopy([['ID','Title','Team','Responsible','Difficulty','Status','Tools','Skills','Steps','Outcomes','Value','Figures','Media','Last edit by','Last edit']].concat(EXPS().filter(x=>(!exTeam||x.team===exTeam)&&(!exSt||x.status===exSt)).map(x=>[x.id,x.title,teamLabel(x.team),x.owner,lv(EXP_LV,x.level),lv(EXP_ST,x.status),x.tools,x.skills,x.steps,x.outcomes,x.value,x.figs,x.media,x.by,x.at])),b)}
-function vLab(){const T2=[['book','📅','bookSt'],['scan','📷','scanQr'],['items','📦','inventory'],['exps','🔬','expsT'],['labels','🏷️','labelsT']];if(MODE==='director')T2.push(['logs','🕘','activity']);
+/* ================= courses (built from experiments) ================= */
+const CRS_TY=[['smart','دورة SMART Lab','SMART Lab course'],['kau','مقرر جامعي (KAU)','KAU course']];
+const CRS_ST=[['draft','مسودة','Draft'],['active','معتمد','Active'],['archived','مؤرشف','Archived']];
+let crTy='',crDraft=null;
+function CRS(){if(!Array.isArray(db.courses)){db.courses=[];db.seqCr=db.seqCr||1;
+  if(isDir){const A=(code,title,type,hours,desc)=>db.courses.push({id:'CRS-'+String(db.seqCr++).padStart(3,'0'),type,code,title,hours,desc,status:'draft',sessions:[],by:ME(),at:new Date().toISOString()});
+    A('SMSCP-1','Siemens Mechatronic Systems Certification, Level 1','smart',0,'');A('SMSCP-2','Siemens Mechatronic Systems Certification, Level 2','smart',0,'');A('MENG 364','Design of Machinery','kau',0,'');save()}}
+  db.seqCr=db.seqCr||db.courses.length+1;return db.courses}
+const canCrs=()=>isDir||isAdm;
+const crsHours=c=>(c.sessions||[]).reduce((n,s)=>n+(+s.hours||0),0);
+const usedIn=expId=>CRS().filter(c=>(c.sessions||[]).some(s=>s.exp===expId));
+function vCourses(){const A=lang==='ar',L=CRS().filter(c=>!crTy||c.type===crTy);
+  return `<div class="row" style="margin-bottom:8px"><button class="btn sec sm" onclick="go('lab')">← ${t('lab')}</button><span style="flex:1"></span>${canCrs()?`<button class="btn sec sm" onclick="crsAI()">✨ ${A?'ولّد دورة':'Generate a course'}</button><button class="btn sm" onclick="crsForm()">＋ ${A?'دورة / مقرر':'Course'}</button>`:''}</div>
+  <div class="row" style="margin-bottom:8px">${[['',A?'الكل':'All'],...CRS_TY.map(x=>[x[0],A?x[1]:x[2]])].map(([k,l])=>`<span class="pill ${crTy===k?'on':''}" onclick="crTy='${k}';render()">${l}</span>`).join('')}</div>
+  <div class="card">${L.length?L.map(c=>{const n=(c.sessions||[]).length,lab=(c.sessions||[]).filter(s=>s.exp).length;return `<div class="rowx" style="cursor:pointer" onclick="openCrs('${c.id}')"><div><div class="tt"><b>${esc(c.code||c.id)}</b> · ${esc(c.title)}</div>
+    <div class="tm">${lv(CRS_TY,c.type)} · ${lv(CRS_ST,c.status)} · ${n} ${A?'جلسة':'sessions'} (${lab} ${A?'تجربة':'lab'}) · ${crsHours(c)||c.hours||0} ${A?'ساعة':'h'}</div></div><span>›</span></div>`}).join(''):`<div class="empty">—</div>`}</div>
+  <div class="tm" style="text-align:center">${A?'الكتالوج داخلي حالياً، يظهر لأعضاء المنصة فقط.':'The catalogue is internal for now: only platform members can see it.'}</div>`}
+function openCrs(id){const c=CRS().find(x=>x.id===id);if(!c)return;const A=lang==='ar';const B=(ic,k,v)=>v?`<h4 class="sec">${ic} ${k}</h4><div style="white-space:pre-wrap">${esc(v)}</div>`:'';
+  sheet(`<h3>🎓 ${esc(c.code?c.code+' · ':'')}${esc(c.title)}</h3><div class="hint">${lv(CRS_TY,c.type)} · <b>${lv(CRS_ST,c.status)}</b> · ${crsHours(c)||c.hours||0} ${A?'ساعة':'h'}${c.audience?' · 👥 '+esc(c.audience):''}</div>
+   ${B('📝',A?'الوصف':'Description',c.desc)}${B('🎯',A?'مخرجات التعلم':'Learning outcomes',c.outcomes)}${B('🔑',A?'المتطلبات السابقة':'Prerequisites',c.prereq)}${B('📊',A?'التقييم':'Assessment',c.assessment)}
+   <h4 class="sec">🗓 ${A?'الجلسات':'Sessions'}</h4>${(c.sessions||[]).length?(c.sessions||[]).map((s,i)=>{const e=s.exp&&EXPS().find(x=>x.id===s.exp);
+     return `<div class="logrow ${e?'click':''}" ${e?`onclick="openExp('${e.id}')"`:''}><b>${i+1}.</b> ${e?'🔬 '+esc(e.title):esc(s.title||'—')} <span class="t">· ${+s.hours||0} ${A?'س':'h'}${e?' · '+lv(EXP_ST,e.status):(A?' · بدون تجربة موثقة':' · no documented experiment')}</span>${s.note?`<div class="t">${esc(s.note)}</div>`:''}</div>`}).join(''):`<div class="empty">${A?'لا جلسات بعد':'No sessions yet'}</div>`}
+   ${(c.gaps||[]).length?`<h4 class="sec">🧩 ${A?'تجارب مقترح توثيقها':'Experiments worth documenting'}</h4>${c.gaps.map(g=>`<div class="tm">• ${esc(g)}</div>`).join('')}`:''}
+   <div class="hint" style="margin-top:8px">${A?'آخر تعديل':'Last edit'}: ${esc(c.by||'—')} · ${fdate(c.at)}</div>
+   <div class="row" style="margin-top:14px">${canCrs()?`<button class="btn sm" onclick="crsForm('${c.id}')">${t('edit')}</button>`:''}<button class="btn sec sm" onclick="crsCsv(this,'${c.id}')">⬇ CSV</button><button class="btn sec sm" onclick="closeM()">${t('cancel')}</button>${isDir?`<button class="btn dang sm" style="margin-inline-start:auto" onclick="delCrs('${c.id}')">${t('del')}</button>`:''}</div>`)}
+function crsForm(id,draft){if(!canCrs())return;const A=lang==='ar',x=draft||(id?JSON.parse(JSON.stringify(CRS().find(c=>c.id===id))):{type:'smart',status:'draft',sessions:[]});crDraft=x;crDraft._id=id||'';
+  const ta=(k,lab,r)=>`<label class="f">${lab}</label><textarea id="cr_${k}" dir="auto" rows="${r||2}">${esc(x[k]||'')}</textarea>`;
+  sheet(`<h3>🎓 ${id?t('edit')+' — '+esc(id):(A?'دورة / مقرر جديد':'New course')}</h3>
+   <div class="duo"><div><label class="f">${A?'النوع':'Type'}</label><select id="cr_type">${CRS_TY.map(s=>`<option value="${s[0]}" ${x.type===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select></div>
+    <div><label class="f">${A?'الرمز':'Code'}</label><input id="cr_code" value="${esc(x.code||'')}" placeholder="MENG 364 / SMSCP-1" style="direction:ltr"></div></div>
+   <label class="f">${A?'اسم الدورة / المقرر':'Title'} *</label><input id="cr_title" dir="auto" value="${esc(x.title||'')}">
+   <div class="duo"><div><label class="f">${A?'الفئة المستهدفة':'Audience'}</label><input id="cr_audience" dir="auto" value="${esc(x.audience||'')}"></div>
+    <div><label class="f">${A?'الحالة':'Status'}</label><select id="cr_status">${CRS_ST.map(s=>`<option value="${s[0]}" ${x.status===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select></div></div>
+   ${ta('desc',A?'الوصف':'Description')}${ta('outcomes',A?'مخرجات التعلم (سطر لكل مخرج)':'Learning outcomes (one per line)',3)}${ta('prereq',A?'المتطلبات السابقة':'Prerequisites')}${ta('assessment',A?'التقييم':'Assessment')}
+   <h4 class="sec">🗓 ${A?'الجلسات':'Sessions'} · <span id="cr_tot">${crsHours(x)}</span> ${A?'ساعة':'h'}</h4><div id="cr_ses">${crsSesHtml()}</div>
+   <div class="row" style="margin-top:6px"><select id="cr_add" style="flex:1"><option value="">${A?'＋ أضف تجربة موثقة…':'＋ Add a documented experiment…'}</option>${EXPS().map(e=>`<option value="${esc(e.id)}">${esc(e.id)} · ${esc(e.title)} (${esc(teamLabel(e.team))})</option>`).join('')}</select>
+    <button class="btn sec sm" type="button" onclick="crsAddSes()">${A?'أضف':'Add'}</button><button class="btn sec sm" type="button" onclick="crsAddSes(true)">＋ ${A?'جلسة بدون تجربة':'Session without experiment'}</button></div>
+   <div class="row" style="margin-top:14px"><button class="btn" onclick="saveCrs()">${t('save')}</button><button class="btn sec" onclick="closeM()">${t('cancel')}</button></div>`)}
+function crsSesHtml(){const A=lang==='ar',S=crDraft.sessions||[];return S.map((s,i)=>{const e=s.exp&&EXPS().find(x=>x.id===s.exp);
+  return `<div style="border:1px solid var(--g4);border-radius:10px;padding:6px 8px;margin-top:6px"><div class="row"><b>${i+1}.</b><span style="flex:1">${e?'🔬 '+esc(e.title):`<input dir="auto" value="${esc(s.title||'')}" oninput="crDraft.sessions[${i}].title=this.value" placeholder="${A?'عنوان الجلسة':'Session title'}">`}</span>
+   <input type="number" min="0" step="0.5" value="${+s.hours||0}" style="width:70px" oninput="crDraft.sessions[${i}].hours=+this.value||0;document.getElementById('cr_tot').textContent=crsHours(crDraft)"> ${A?'س':'h'}
+   <button class="btn sec sm" type="button" onclick="crsMv(${i},-1)">↑</button><button class="btn sec sm" type="button" onclick="crsMv(${i},1)">↓</button><button class="btn dang sm" type="button" onclick="crsMv(${i},0)">✕</button></div></div>`}).join('')||`<div class="empty">${A?'لا جلسات بعد':'No sessions yet'}</div>`}
+function crsRedraw(){document.getElementById('cr_ses').innerHTML=crsSesHtml();document.getElementById('cr_tot').textContent=crsHours(crDraft)}
+function crsAddSes(blank){const v=document.getElementById('cr_add').value;crDraft.sessions=crDraft.sessions||[];if(blank)crDraft.sessions.push({exp:null,title:'',hours:2});else if(v)crDraft.sessions.push({exp:v,title:'',hours:3});crsRedraw()}
+function crsMv(i,d){const S=crDraft.sessions;if(d===0)S.splice(i,1);else{const j=i+d;if(j<0||j>=S.length)return;[S[i],S[j]]=[S[j],S[i]]}crsRedraw()}
+function saveCrs(){const v=k=>{const e=document.getElementById('cr_'+k);return e?e.value.trim():''};if(!v('title'))return alert(t('need'));
+  const o={type:v('type'),code:v('code'),title:v('title'),audience:v('audience'),status:v('status'),desc:v('desc'),outcomes:v('outcomes'),prereq:v('prereq'),assessment:v('assessment'),
+    sessions:(crDraft.sessions||[]).filter(s=>s.exp||s.title).map(s=>({exp:s.exp||null,title:s.exp?'':s.title,hours:+s.hours||0,note:s.note||''})),gaps:crDraft.gaps||[],by:ME(),at:new Date().toISOString()};
+  let id=crDraft._id;if(id)Object.assign(CRS().find(c=>c.id===id),o);else{o.id='CRS-'+String(db.seqCr++).padStart(3,'0');CRS().unshift(o);id=o.id}
+  crDraft=null;save();closeM();render();openCrs(id)}
+function delCrs(id){if(!isDir||!confirm(lang==='ar'?'حذف هذه الدورة؟':'Delete this course?'))return;db.courses=CRS().filter(c=>c.id!==id);save();closeM();render()}
+function crsCsv(b,id){const c=CRS().find(x=>x.id===id);csvCopy([['#','Session','Experiment','Team','Hours','Status']].concat((c.sessions||[]).map((s,i)=>{const e=s.exp&&EXPS().find(x=>x.id===s.exp);return[i+1,e?e.title:s.title,s.exp||'',e?teamLabel(e.team):'',s.hours,e?lv(EXP_ST,e.status):'']})),b)}
+function crsAI(){if(!canCrs())return;const A=lang==='ar';sheet(`<h3>✨ ${A?'ولّد دورة من التجارب الموثقة':'Generate a course from documented experiments'}</h3>
+   <div class="duo"><div><label class="f">${A?'النوع':'Type'}</label><select id="ga_type">${CRS_TY.map(s=>`<option value="${s[0]}">${A?s[1]:s[2]}</option>`).join('')}</select></div>
+    <div><label class="f">${A?'إجمالي الساعات':'Total hours'}</label><input id="ga_hours" type="number" min="0" placeholder="21"></div></div>
+   <label class="f">${A?'الهدف':'Goal'} *</label><textarea id="ga_goal" dir="auto" rows="3" placeholder="${A?'مثال: دورة 3 أيام في PLC لفنيي الصيانة في المصانع':'e.g. a 3-day PLC course for plant maintenance technicians'}"></textarea>
+   <label class="f">${A?'الفئة المستهدفة':'Audience'}</label><input id="ga_aud" dir="auto">
+   <div class="tm" style="margin-top:6px">${A?`يستخدم ${EXPS().length} تجربة موثقة. اللي ناقص يقترحه كتجارب للتوثيق.`:`Uses the ${EXPS().length} documented experiments; anything missing is suggested as experiments to document.`}</div>
+   <div class="tm" id="ga_msg" style="margin-top:6px"></div>
+   <div class="row" style="margin-top:14px"><button class="btn" id="ga_go" onclick="crsAIgo()">✨ ${A?'ولّد':'Generate'}</button><button class="btn sec" onclick="closeM()">${t('cancel')}</button></div>`)}
+async function crsAIgo(){const A=lang==='ar',v=k=>document.getElementById('ga_'+k).value.trim(),b=document.getElementById('ga_go'),m=document.getElementById('ga_msg');
+  if(!v('goal'))return alert(t('need'));if(!db.relay)return alert(A?'المساعد الذكي غير مفعّل.':'The AI assistant is not set up yet.');
+  b.disabled=true;b.textContent=A?'✨ يجهّز…':'✨ Working…';
+  try{const payload=JSON.stringify({mode:'course',idToken:await cloudToken(),key:db.relayKey||'',user:WHO(),lang,type:v('type'),goal:v('goal'),audience:v('aud'),hours:+v('hours')||0,
+      experiments:EXPS().map(e=>({id:e.id,title:e.title,team:teamLabel(e.team),level:e.level,skills:e.skills}))});
+    const j=await askPost(payload),a=j.answer||j;
+    crsForm('',{type:v('type'),status:'draft',title:a.title,audience:a.audience||v('aud'),desc:a.desc,outcomes:a.outcomes,prereq:a.prereq,assessment:a.assessment,sessions:a.sessions||[],gaps:a.gaps||[]})}
+  catch(e){m.textContent=(A?'تعذّر: ':'Failed: ')+(e.message||e);b.disabled=false;b.textContent=A?'✨ ولّد':'✨ Generate'}}
+function vLab(){const T2=[['book','📅','bookSt'],['scan','📷','scanQr'],['items','📦','inventory'],['exps','🔬','expsT'],['courses','🎓','crsT'],['labels','🏷️','labelsT']];if(MODE==='director')T2.push(['logs','🕘','activity']);
   return `<div class="tiles">${T2.map(a=>`<button class="tile" onclick="go('${a[0]}')"><span class="ic">${a[1]}</span>${t(a[2])}</button>`).join('')}<button class="tile" onclick="faultForm()"><span class="ic">🔧</span>${t('reportFault')}</button></div>
   <div class="card"><h2>🔧 ${t('openFaults')}</h2>${faultRows()}</div>${MODE==='director'?`<h4 class="sec">🏭 ${t('labHealth')}</h4>`+vDashInv():''}`}
 function saveBk(){const v=k=>document.getElementById(k).value.trim();
@@ -1505,8 +1575,8 @@ if(false){const n=prompt(t('enterName'));if(n&&n.trim()){cfg.device=n.trim();sav
 const FBV='10.12.2';
 let cloud=null,me=null,isDir=false,isAdm=false,REGS={},lastSent={},bootState='loading',bootMsg='',MEMBERS=[],pendRender=false,renderT=null;
 const OWNER_KEYS=['clear','skills','team','config','org'],CFG_KEYS=['relay','relayKey'],SKIP_KEYS=['adminHash','pins','rev'];
-Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",admin:"مشرف إداري",orgT:"الهيكل التنظيمي",expsT:"التجارب والورش",orgDir:"مدير المعامل",orgLead:"قائد الفريق",orgMem:"الأعضاء (افصل بفاصلة)",orgOpen:"مفتوح للانضمام",orgHint:"اكتب الأسماء كما تظهر في المنصة، وافصل بينها بفاصلة.",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
-Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",admin:"Admin",orgT:"Org chart",expsT:"Experiments",orgDir:"Labs director",orgLead:"Team lead",orgMem:"Members (comma-separated)",orgOpen:"Open to join",orgHint:"Type names as they appear on the platform, separated by commas.",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
+Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",admin:"مشرف إداري",orgT:"الهيكل التنظيمي",expsT:"التجارب والورش",crsT:"الدورات والمقررات",orgDir:"مدير المعامل",orgLead:"قائد الفريق",orgMem:"الأعضاء (افصل بفاصلة)",orgOpen:"مفتوح للانضمام",orgHint:"اكتب الأسماء كما تظهر في المنصة، وافصل بينها بفاصلة.",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
+Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",admin:"Admin",orgT:"Org chart",expsT:"Experiments",crsT:"Courses",orgDir:"Labs director",orgLead:"Team lead",orgMem:"Members (comma-separated)",orgOpen:"Open to join",orgHint:"Type names as they appear on the platform, separated by commas.",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
 const GLOGO='<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
 function authed(){return !!me}
 function vLogin(){

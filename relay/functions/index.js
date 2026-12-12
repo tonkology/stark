@@ -4,7 +4,7 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
-const { handleAsk, handleExperiment } = require('./ask');
+const { handleAsk, handleExperiment, handleCourse } = require('./ask');
 
 admin.initializeApp();
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
@@ -63,6 +63,8 @@ exports.askStark = onRequest(
     try {
       const out = body.mode === 'experiment'
         ? await handleExperiment(body, { apiKey: ANTHROPIC_API_KEY.value() })
+        : body.mode === 'course'
+        ? await handleCourse(body, { apiKey: ANTHROPIC_API_KEY.value() })
         : await handleAsk({ ...body, role }, { apiKey: ANTHROPIC_API_KEY.value() });
       if (out.error) return res.status(out.status).json({ error: out.error });
       return res.json({ answer: out.answer });

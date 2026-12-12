@@ -196,4 +196,60 @@ async function handleExperiment(body, { apiKey, fetchImpl = fetch }) {
   } };
 }
 
-module.exports = { handleAsk, buildRequest, sanitize, cleanHistory, parseReply, handleExperiment, buildExperimentRequest, MODEL };
+// ---- Course builder: turns a goal and the lab's documented experiments into a course outline ----
+const COURSE_SYSTEM = `You design hands-on courses for the industrial automation labs at King Abdulaziz University (SMART Lab). Courses are either KAU academic courses (lab component of a university course) or SMART Lab training courses for students and company staff (for example Siemens certification levels, PLC or pneumatics workshops).
+You get the course goal, audience, total hours, and the list of experiments the lab has already documented (id, title, team, level, skills).
+
+Rules:
+1. Build the sessions mainly from the given experiments, in a sensible learning order (safety and basics first). Use an experiment id ONLY if it is in the list; never invent ids.
+2. If the goal needs a topic no experiment covers, add a session with "exp": null and a clear title, and list it in "gaps" as an experiment worth documenting next.
+3. Hours per session must add up to about the total hours given (or a realistic total if none was given).
+4. Outcomes: 3 to 6 measurable learning outcomes starting with a verb. Assessment: how learners are evaluated, briefly.
+5. Write in the language given in LANG ("ar" = clear Modern Standard Arabic, technical terms in English; "en" = English). Keep it concise.
+
+Reply with ONE JSON object and nothing else:
+{"title": "course title", "desc": "2 to 3 sentence description", "audience": "who it is for",
+ "outcomes": "one outcome per line", "prereq": "prerequisites", "assessment": "how learners are assessed",
+ "sessions": [{"exp": "EXP-001" or null, "title": "session title", "hours": 2, "note": "what happens in this session"}],
+ "gaps": ["experiment worth documenting next"]}`;
+
+function buildCourseRequest(body) {
+  const exps = (Array.isArray(body.experiments) ? body.experiments : []).slice(0, 80)
+    .map(e => `${clip(e.id, 20)} | ${clip(e.title, 140)} | ${clip(e.team, 80)} | ${clip(e.level, 20)} | ${clip(e.skills, 200)}`);
+  const text = [
+    `LANG: ${body.lang === 'ar' ? 'ar' : 'en'}`,
+    `COURSE TYPE: ${body.type === 'kau' ? 'KAU academic course' : 'SMART Lab training course'}`,
+    `GOAL: ${clip(body.goal, 1500)}`,
+    `AUDIENCE: ${clip(body.audience, 300) || 'not specified'}`,
+    `TOTAL HOURS: ${Number(body.hours) > 0 ? Math.min(400, Number(body.hours)) : 'not specified'}`,
+    'DOCUMENTED EXPERIMENTS (id | title | team | level | skills):',
+    exps.length ? exps.join('\n') : '(none yet)',
+  ].join('\n');
+  return { model: MODEL, max_tokens: 3500, system: COURSE_SYSTEM, messages: [{ role: 'user', content: [{ type: 'text', text }] }] };
+}
+
+async function handleCourse(body, { apiKey, fetchImpl = fetch }) {
+  if (!body || !clip(body.goal, 1500).trim()) return { status: 400, error: 'Missing course goal' };
+  const r = await fetchImpl('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(buildCourseRequest(body)),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return { status: 502, error: 'Assistant error: ' + clip(data && data.error && data.error.message, 200) };
+  const txt = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  const raw = parseReply(txt);
+  if (!raw) return { status: 502, error: 'The assistant reply could not be read. Try again.' };
+  const ids = new Set((Array.isArray(body.experiments) ? body.experiments : []).map(e => String(e.id)));
+  const sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).slice(0, 40).map(s => ({
+    exp: s && ids.has(String(s.exp)) ? String(s.exp) : null,
+    title: clip(s && s.title, 200), hours: Math.max(0, Math.min(40, Number(s && s.hours) || 0)), note: clip(s && s.note, 400),
+  })).filter(s => s.title || s.exp);
+  return { status: 200, answer: {
+    title: clip(raw.title, 200), desc: clip(raw.desc, 1500), audience: clip(raw.audience, 300),
+    outcomes: clip(raw.outcomes, 2000), prereq: clip(raw.prereq, 800), assessment: clip(raw.assessment, 800),
+    sessions, gaps: (Array.isArray(raw.gaps) ? raw.gaps : []).slice(0, 8).map(g => clip(g, 200)).filter(Boolean),
+  } };
+}
+
+module.exports = { handleAsk, buildRequest, sanitize, cleanHistory, parseReply, handleExperiment, buildExperimentRequest, handleCourse, buildCourseRequest, MODEL };

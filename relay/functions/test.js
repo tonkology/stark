@@ -60,4 +60,12 @@ const fake = reply => async (url, opt) => {
   out = await handleExperiment({ title: ' ' }, { apiKey: 'k', fetchImpl: fake(expReply) }); assert.equal(out.status, 400);
   out = await handleExperiment({ title: 't' }, { apiKey: 'k', fetchImpl: fake('nope') }); assert.equal(out.status, 502);
   console.log('experiment writer ok');
+  // course builder: keeps only real experiment ids
+  const { handleCourse } = require('./ask');
+  const cr = '{"title":"PLC basics","desc":"d","outcomes":"Program timers","sessions":[{"exp":"EXP-001","title":"Traffic light","hours":3},{"exp":"EXP-999","title":"Made up","hours":2},{"exp":null,"title":"HMI basics","hours":2}],"gaps":["HMI basics"]}';
+  out = await handleCourse({ goal: '3-day PLC course', type: 'smart', hours: 21, experiments: [{ id: 'EXP-001', title: 'Traffic light', team: 'Controllers', level: 'int', skills: 'timers' }] }, { apiKey: 'k', fetchImpl: fake(cr) });
+  assert.equal(out.status, 200); assert.equal(out.answer.sessions[0].exp, 'EXP-001'); assert.equal(out.answer.sessions[1].exp, null, 'invented id dropped');
+  assert.ok(fake.last.messages[0].content[0].text.includes('EXP-001 | Traffic light'));
+  out = await handleCourse({ goal: '' }, { apiKey: 'k', fetchImpl: fake(cr) }); assert.equal(out.status, 400);
+  console.log('course builder ok');
 })().catch(e => { console.error(e); process.exit(1); });
