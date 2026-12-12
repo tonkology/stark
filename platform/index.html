@@ -296,6 +296,7 @@ function render(){
   else if(tab==='proj')m.innerHTML=vProj();
   else if(tab==='tasks')m.innerHTML=vTasks();
   else if(tab==='items')m.innerHTML=vItems();
+  else if(tab==='exps')m.innerHTML=vExps();
   else if(tab==='scan'){m.innerHTML=vScan()}
   else if(tab==='labels')m.innerHTML=vLabels();
   else if(tab==='book')m.innerHTML=vBook();
@@ -327,12 +328,15 @@ function vDashInv(){
   ${db.docs.length?`<div class="card"><h2>📚 ${t('kbRecent')}</h2>${db.docs.slice().sort((a,b)=>(b.updated||'').localeCompare(a.updated||'')).slice(0,3).map(x=>`<div class="logrow click" onclick="openDoc('${x.id}')">${dLabel(x.type)} <b>${esc(x.title)}</b><div class="t">${esc(x.author||'—')} · ${fdate(x.updated)}</div></div>`).join('')}</div>`:''}
   <div class="card"><h2>${t('recent')}</h2>${db.logs.length?db.logs.slice(0,8).map(lg=>`<div class="logrow"><b>${esc(lg.itemId)}</b> — ${esc(lg.action)} ${esc(lg.detail)}<div class="t">${fdate(lg.t)}${lg.who?' · '+esc(lg.who):''}</div></div>`).join(''):`<div class="empty">${t('noLogs')}</div>`}</div>`;
 }
-let q='', iview='items';
+let q='', iview='items', itTeam='';
+function itemExtra(x){const A=lang==='ar',L=(ic,k,v,link)=>v?`<div class="hint" style="margin-top:4px">${ic} ${k}: ${link?`<a href="${esc(v)}" target="_blank" rel="noopener">${A?'فتح':'Open'}</a>`:`<b>${esc(v)}</b>`}</div>`:'';
+  return L('🏛',A?'الفريق':'Team',teamLabel(x.team))+L('⚠️',A?'النواقص':'Missing',x.missing)+L('🦺','PPE',x.ppe)+L('📘',A?'الدليل':'Manual',x.manual,1)+L('📷',A?'الصورة':'Photo',x.photo,1)}
+function itemsCsv(b){csvCopy([['ID','Name','Name (AR)','Category','Location','Team','Qty','Status','Missing','PPE','Manual','Photo','Serial','Notes']].concat(db.items.filter(x=>!itTeam||x.team===itTeam).map(x=>[x.id,x.name,x.nameAr,x.category,x.location,teamLabel(x.team),x.qty,x.status,x.missing,x.ppe,x.manual,x.photo,x.serial,x.notes])),b)}
 function vItems(){
   if(iview==='containers')return vConts();
   const list=db.items.filter(x=>{
     const s=(x.id+' '+x.name+' '+(x.nameAr||'')+' '+x.location+' '+(x.serial||'')+' '+(x.container||'')).toLowerCase();
-    return s.includes(q.toLowerCase());
+    return s.includes(q.toLowerCase())&&(!itTeam||x.team===itTeam);
   });
   return `
   <div class="searchwrap row">
@@ -342,10 +346,12 @@ function vItems(){
   <div class="row" style="margin:0 0 8px">
     <span class="pill on">${t('itemsLbl')} (${db.items.length})</span>
     <span class="pill" onclick="iview='containers';render()">📦 ${t('contLbl')} (${db.containers.length})</span>
+    <span style="flex:1"></span><span onchange="itTeam=event.target.value;render()">${teamSel('it_team',itTeam,true)}</span>
+    <button class="btn sec sm" onclick="itemsCsv(this)">⬇ CSV</button>
   </div>
   <div class="card" style="overflow-x:auto">
-  ${list.length?`<table><tr><th>ID</th><th>${t('name')}</th><th>${t('loc')}</th><th>${t('status')}</th></tr>
-   ${list.map(x=>`<tr class="click" onclick="openItem('${x.id}')"><td><b>${x.id}</b></td><td>${esc(x.name)}${x.nameAr?`<div class="t" style="font-size:10px;color:var(--n3)">${esc(x.nameAr)}</div>`:''}</td><td>${esc(x.location.split('–')[0].trim())}${x.container?`<div class="t" style="font-size:10px;color:var(--n3)">📦 ${x.container}</div>`:''}</td><td>${stTag(x.status)}</td></tr>`).join('')}</table>`
+  ${list.length?`<table><tr><th>ID</th><th>${t('name')}</th><th>${t('loc')}</th><th>🏛</th><th>${t('status')}</th></tr>
+   ${list.map(x=>`<tr class="click" onclick="openItem('${x.id}')"><td><b>${x.id}</b></td><td>${esc(x.name)}${x.nameAr?`<div class="t" style="font-size:10px;color:var(--n3)">${esc(x.nameAr)}</div>`:''}</td><td>${esc(x.location.split('–')[0].trim())}${x.container?`<div class="t" style="font-size:10px;color:var(--n3)">📦 ${x.container}</div>`:''}</td><td class="t" style="font-size:11px">${esc(teamLabel(x.team))}</td><td>${stTag(x.status)}</td></tr>`).join('')}</table>`
    :`<div class="empty">—</div>`}
   </div>`;
 }
@@ -562,6 +568,13 @@ function openForm(id){
    </div>
    <label class="f">${t('inCont')}</label><select id="f_cont"><option value="">${t('noCont')}</option>${db.containers.map(c=>`<option value="${c.id}" ${x.container===c.id?'selected':''}>${c.id} · ${esc(c.name)} (${esc((c.location||'').split('–')[0].trim())})</option>`).join('')}</select>
    <label class="f">${t('serial')}</label><input id="f_ser" value="${esc(x.serial||'')}">
+   <label class="f">🏛 ${lang==='ar'?'فريق المعمل المسؤول':'Lab team'}</label>${teamSel('f_team',x.team||'')}
+   <label class="f">${lang==='ar'?'النواقص وقطع الغيار المطلوبة':'Missing parts / needs'}</label><input id="f_miss" value="${esc(x.missing||'')}">
+   <div class="duo">
+    <div><label class="f">${lang==='ar'?'رابط الدليل الفني':'Manual link'}</label><input id="f_man" type="url" value="${esc(x.manual||'')}" style="direction:ltr" placeholder="https://"></div>
+    <div><label class="f">${lang==='ar'?'رابط الصورة':'Photo link'}</label><input id="f_pho" type="url" value="${esc(x.photo||'')}" style="direction:ltr" placeholder="https://"></div>
+   </div>
+   <label class="f">${lang==='ar'?'معدات السلامة المطلوبة (PPE)':'Required PPE'}</label><input id="f_ppe" value="${esc(x.ppe||'')}">
    <div class="duo">
     <div><label class="f">${t('interval')}</label><input id="f_mint" type="number" value="${x.maintInt??0}"></div>
     <div><label class="f">${t('lastSvc')}</label><input id="f_mlast" type="date" value="${(x.maintLast||'').slice(0,10)}"></div>
@@ -577,7 +590,7 @@ function saveForm(id){
   const v=k=>document.getElementById(k).value.trim();
   if(!v('f_name'))return alert(t('need'));
   const obj={name:v('f_name'),nameAr:v('f_nameAr'),category:v('f_cat'),location:v('f_loc'),
-    qty:+v('f_qty')||0,minQty:+v('f_min')||0,serial:v('f_ser'),notes:v('f_notes'),maintInt:+v('f_mint')||0,maintLast:v('f_mlast')||'',container:document.getElementById('f_cont').value};
+    qty:+v('f_qty')||0,minQty:+v('f_min')||0,serial:v('f_ser'),notes:v('f_notes'),maintInt:+v('f_mint')||0,maintLast:v('f_mlast')||'',container:document.getElementById('f_cont').value,team:v('f_team'),missing:v('f_miss'),manual:/^https?:\/\//i.test(v('f_man'))?v('f_man'):'',photo:/^https?:\/\//i.test(v('f_pho'))?v('f_pho'):'',ppe:v('f_ppe')};
   if(id){Object.assign(db.items.find(i=>i.id===id),obj);log(id,t('logEdit'),'');}
   else{obj.id=nid();obj.status='ok';db.items.unshift(obj);log(obj.id,t('logAdd'),obj.name);}
   save();closeM();render();
@@ -595,7 +608,7 @@ function openItem(id){
    <div class="itemhead"><div>
      <h3>${esc(x.name)}</h3>
      <div class="hint">${x.id} · ${esc(x.category)} · ${esc(x.location)} ${x.serial?('· '+esc(x.serial)):''}</div>
-     <div style="margin-top:6px">${stTag(x.status)} ${x.status==='out'?`<span class="hint">${t('custody')} <b>${esc(x.custody?.to)}</b> ${t('since')} ${fdate(x.custody?.date)}</span>`:''}</div>${mline}${cline}
+     <div style="margin-top:6px">${stTag(x.status)} ${x.status==='out'?`<span class="hint">${t('custody')} <b>${esc(x.custody?.to)}</b> ${t('since')} ${fdate(x.custody?.date)}</span>`:''}</div>${mline}${cline}${itemExtra(x)}
    </div>${qrDiv}</div>
    ${x.notes?`<p class="hint" style="margin-top:8px">${esc(x.notes)}</p>`:''}
    <h4 class="sec">${t('status')}</h4>
@@ -1151,7 +1164,7 @@ Object.assign(L.en,{tasks:"Missions",newTask:"New mission",myTasks:"My missions"
  confidence:"Confidence",high:"high",medium:"medium",low:"low",helped:"This helped",suggest:"Suggest as a guide",saveGuide:"Save as approved guide",guideSaved:"Saved to the library",
  demoNote:"Demo answer: the AI assistant is not connected yet. The director connects it in Settings.",notCleared:"You are not cleared for this station: the assistant explains only and gives no power-on steps.",askErr:"Could not reach the assistant",recentAsks:"Earlier questions",
  relay:"AI assistant (Ask STARK)",relayUrl:"Relay URL",relayKey:"Team key",relayHint:"The secret Claude key stays in the relay, never here."});
-const NAVG={book:'lab',scan:'lab',items:'lab',labels:'lab',logs:'lab',data:MODE==='intern'?'me':'data'};
+const NAVG={exps:'lab',book:'lab',scan:'lab',items:'lab',labels:'lab',logs:'lab',data:MODE==='intern'?'me':'data'};
 const SKILL_SEED=[
  {id:'safety',en:'Safety induction',ar:'تعريف السلامة',ic:'🦺'},
  {id:'lab1',en:'Pneumatics and hydraulics stations',ar:'محطات النيوماتيك والهيدروليك',ic:'💨',res:0},
@@ -1274,7 +1287,52 @@ function saveFault(){const w=document.getElementById('ft_w').value.trim(),tx=doc
   db.faults.forEach((f,i)=>{if(i>=15)f.photo=''});db.faults=db.faults.slice(0,300);log(id,'🔧 '+t('reportFault'),w+': '+tx);save();closeM();render()}
 function shrink(file,max,q,cb,fail){if(!file)return;const r=new FileReader();r.onerror=()=>fail&&fail();r.onload=()=>{const im=new Image();im.onerror=()=>fail&&fail();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',q))};im.src=r.result};r.readAsDataURL(file)}
-function vLab(){const T2=[['book','📅','bookSt'],['scan','📷','scanQr'],['items','📦','inventory'],['labels','🏷️','labelsT']];if(MODE==='director')T2.push(['logs','🕘','activity']);
+/* ================= experiments (card design by Mahdi) ================= */
+const EXP_LV=[['beg','مبتدئ','Beginner'],['int','متوسط','Intermediate'],['adv','متقدم','Advanced'],['exp','خبير','Expert']];
+const EXP_ST=[['draft','مسودة','Draft'],['tested','تم الاختبار','Tested'],['ready','جاهز للورش','Workshop ready'],['media','موثق إعلامياً','Media ready']];
+const lv=(arr,k)=>{const r=arr.find(a=>a[0]===k)||arr[0];return lang==='ar'?r[1]:r[2]};
+let exTeam='',exSt='';
+function EXPS(){db.exps=db.exps||[];db.seqE=db.seqE||1;return db.exps}
+function vExps(){const A=lang==='ar',L=EXPS().filter(x=>(!exTeam||x.team===exTeam)&&(!exSt||x.status===exSt));
+  const can=allTeams().some(x=>canTeam(x.id));
+  return `<div class="row" style="margin-bottom:8px"><button class="btn sec sm" onclick="go('lab')">← ${t('lab')}</button><span style="flex:1"></span>${can?`<button class="btn sm" onclick="expForm()">＋ ${A?'توثيق تجربة':'New experiment'}</button>`:''}</div>
+  <div class="row" style="margin-bottom:8px"><span onchange="exTeam=event.target.value;render()">${teamSel('exf_team',exTeam,true)}</span>
+   <select onchange="exSt=this.value;render()"><option value="">${A?'كل الحالات':'All statuses'}</option>${EXP_ST.map(s=>`<option value="${s[0]}" ${exSt===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select>
+   <button class="btn sec sm" onclick="expsCsv(this)">⬇ CSV</button></div>
+  <div class="stats" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${EXP_ST.map(s=>`<span class="pill" style="cursor:default">${A?s[1]:s[2]}: ${EXPS().filter(x=>x.status===s[0]).length}</span>`).join('')}</div>
+  <div class="card">${L.length?L.map(x=>`<div class="rowx" style="cursor:pointer" onclick="openExp('${x.id}')"><div><div class="tt"><b>${esc(x.id)}</b> · ${esc(x.title)}</div>
+    <div class="tm">🏛 ${esc(teamLabel(x.team)||'—')} · ${lv(EXP_LV,x.level)} · ${lv(EXP_ST,x.status)}${x.owner?' · 👤 '+esc(x.owner):''}</div></div><span>›</span></div>`).join(''):`<div class="empty">${A?'لا توجد تجارب موثقة بعد':'No experiments documented yet'}</div>`}</div>
+  <div class="tm" style="text-align:center;margin-top:8px">${A?'تصميم بطاقة التجربة: مهدي':'Experiment card designed by Mahdi'}</div>`}
+function openExp(id){const x=EXPS().find(e=>e.id===id);if(!x)return;const A=lang==='ar';
+  const B=(ic,k,v)=>v?`<h4 class="sec">${ic} ${k}</h4><div style="white-space:pre-wrap">${esc(v)}</div>`:'';
+  const Lk=(ic,k,v)=>v?`<div class="hint" style="margin-top:4px">${ic} ${k}: <a href="${esc(v)}" target="_blank" rel="noopener">${A?'فتح':'Open'}</a></div>`:'';
+  sheet(`<h3>🔬 ${esc(x.title)}</h3><div class="hint">${esc(x.id)} · 🏛 ${esc(teamLabel(x.team)||'—')} · ${lv(EXP_LV,x.level)} · <b>${lv(EXP_ST,x.status)}</b>${x.owner?' · 👤 '+esc(x.owner):''}</div>
+   ${B('🧰',A?'الأدوات والأجهزة':'Tools & devices',x.tools)}${B('🎯',A?'المهارات':'Skills',x.skills)}${B('🪜',A?'خطوات التنفيذ':'Steps',x.steps)}${B('✅',A?'المخرجات':'Outcomes',x.outcomes)}${B('🏭',A?'الفائدة والتطبيق الصناعي':'Industry value',x.value)}
+   ${Lk('📐',A?'الرسومات والمخططات':'Figures & diagrams',x.figs)}${Lk('🎬',A?'صور وفيديو للتسويق':'Media for marketing',x.media)}
+   <div class="hint" style="margin-top:8px">${A?'آخر تعديل':'Last edit'}: ${esc(x.by||'—')} · ${fdate(x.at)}</div>
+   <div class="row" style="margin-top:14px">${canTeam(x.team)||x.owner===ME()?`<button class="btn sm" onclick="expForm('${x.id}')">${t('edit')}</button>`:''}<button class="btn sec sm" onclick="closeM()">${t('cancel')}</button>${isDir||isAdm?`<button class="btn dang sm" style="margin-inline-start:auto" onclick="delExp('${x.id}')">${t('del')}</button>`:''}</div>`)}
+function expForm(id){const x=id?EXPS().find(e=>e.id===id):{team:exTeam||(allTeams().find(z=>canTeam(z.id))||{}).id,level:'beg',status:'draft',owner:ME()},A=lang==='ar';
+  const ta=(k,lab,v,r)=>`<label class="f">${lab}</label><textarea id="ex_${k}" rows="${r||2}">${esc(v||'')}</textarea>`;
+  const teams=allTeams().filter(z=>canTeam(z.id)||z.id===x.team);
+  sheet(`<h3>🔬 ${id?t('edit')+' — '+esc(id):(A?'توثيق تجربة جديدة':'New experiment')}</h3>
+   <label class="f">${A?'اسم التجربة / الورشة':'Experiment / workshop title'} *</label><input id="ex_title" value="${esc(x.title||'')}">
+   <div class="duo"><div><label class="f">🏛 ${A?'الفريق':'Team'} *</label><select id="ex_team">${teams.map(z=>`<option value="${esc(z.id)}" ${z.id===x.team?'selected':''}>${esc(oN(z))}</option>`).join('')}</select></div>
+    <div><label class="f">👤 ${A?'المسؤول':'Responsible'}</label><select id="ex_owner"><option value="">—</option>${[...new Set([x.owner,...realNames()].filter(Boolean))].map(n=>`<option ${n===x.owner?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>
+   <div class="duo"><div><label class="f">${A?'مستوى الصعوبة':'Difficulty'}</label><select id="ex_level">${EXP_LV.map(s=>`<option value="${s[0]}" ${x.level===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select></div>
+    <div><label class="f">${A?'الحالة':'Status'}</label><select id="ex_status">${EXP_ST.map(s=>`<option value="${s[0]}" ${x.status===s[0]?'selected':''}>${A?s[1]:s[2]}</option>`).join('')}</select></div></div>
+   ${ta('tools',A?'الأدوات والأجهزة والمتطلبات':'Tools, devices & requirements',x.tools)}${ta('skills',A?'المهارات المطلوبة والمكتسبة':'Skills required & gained',x.skills)}
+   ${ta('steps',A?'خطوات التنفيذ الكاملة':'Full execution steps',x.steps,5)}${ta('outcomes',A?'مخرجات التجربة':'Expected outcomes',x.outcomes)}${ta('value',A?'الفائدة والتطبيق العملي':'Real-world value',x.value)}
+   <div class="duo"><div><label class="f">📐 ${A?'رابط الرسومات':'Figures link'}</label><input id="ex_figs" type="url" style="direction:ltr" placeholder="https://" value="${esc(x.figs||'')}"></div>
+    <div><label class="f">🎬 ${A?'رابط الصور والفيديو':'Media link'}</label><input id="ex_media" type="url" style="direction:ltr" placeholder="https://" value="${esc(x.media||'')}"></div></div>
+   <div class="row" style="margin-top:14px"><button class="btn" onclick="saveExp('${id||''}')">${t('save')}</button><button class="btn sec" onclick="closeM()">${t('cancel')}</button></div>`)}
+function saveExp(id){const v=k=>{const e=document.getElementById('ex_'+k);return e?e.value.trim():''},url=u=>/^https?:\/\//i.test(u)?u:'';
+  if(!v('title')||!v('team'))return alert(t('need'));if(!canTeam(v('team'))&&!(id&&EXPS().find(e=>e.id===id).owner===ME()))return alert(t('dirOnly'));
+  const o={title:v('title'),team:v('team'),owner:v('owner'),level:v('level'),status:v('status'),tools:v('tools'),skills:v('skills'),steps:v('steps'),outcomes:v('outcomes'),value:v('value'),figs:url(v('figs')),media:url(v('media')),by:ME(),at:new Date().toISOString()};
+  if(id)Object.assign(EXPS().find(e=>e.id===id),o);else{o.id='EXP-'+String(db.seqE++).padStart(3,'0');EXPS().unshift(o);id=o.id}
+  save();closeM();render();openExp(id)}
+function delExp(id){if(!(isDir||isAdm))return;if(!confirm(lang==='ar'?'حذف هذه التجربة؟':'Delete this experiment?'))return;db.exps=EXPS().filter(e=>e.id!==id);save();closeM();render()}
+function expsCsv(b){csvCopy([['ID','Title','Team','Responsible','Difficulty','Status','Tools','Skills','Steps','Outcomes','Value','Figures','Media','Last edit by','Last edit']].concat(EXPS().filter(x=>(!exTeam||x.team===exTeam)&&(!exSt||x.status===exSt)).map(x=>[x.id,x.title,teamLabel(x.team),x.owner,lv(EXP_LV,x.level),lv(EXP_ST,x.status),x.tools,x.skills,x.steps,x.outcomes,x.value,x.figs,x.media,x.by,x.at])),b)}
+function vLab(){const T2=[['book','📅','bookSt'],['scan','📷','scanQr'],['items','📦','inventory'],['exps','🔬','expsT'],['labels','🏷️','labelsT']];if(MODE==='director')T2.push(['logs','🕘','activity']);
   return `<div class="tiles">${T2.map(a=>`<button class="tile" onclick="go('${a[0]}')"><span class="ic">${a[1]}</span>${t(a[2])}</button>`).join('')}<button class="tile" onclick="faultForm()"><span class="ic">🔧</span>${t('reportFault')}</button></div>
   <div class="card"><h2>🔧 ${t('openFaults')}</h2>${faultRows()}</div>${MODE==='director'?`<h4 class="sec">🏭 ${t('labHealth')}</h4>`+vDashInv():''}`}
 function saveBk(){const v=k=>document.getElementById(k).value.trim();
@@ -1426,8 +1484,8 @@ if(false){const n=prompt(t('enterName'));if(n&&n.trim()){cfg.device=n.trim();sav
 const FBV='10.12.2';
 let cloud=null,me=null,isDir=false,isAdm=false,REGS={},lastSent={},bootState='loading',bootMsg='',MEMBERS=[],pendRender=false,renderT=null;
 const OWNER_KEYS=['clear','skills','team','config','org'],CFG_KEYS=['relay','relayKey'],SKIP_KEYS=['adminHash','pins','rev'];
-Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",admin:"مشرف إداري",orgT:"الهيكل التنظيمي",orgDir:"مدير المعامل",orgLead:"قائد الفريق",orgMem:"الأعضاء (افصل بفاصلة)",orgOpen:"مفتوح للانضمام",orgHint:"اكتب الأسماء كما تظهر في المنصة، وافصل بينها بفاصلة.",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
-Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",admin:"Admin",orgT:"Org chart",orgDir:"Labs director",orgLead:"Team lead",orgMem:"Members (comma-separated)",orgOpen:"Open to join",orgHint:"Type names as they appear on the platform, separated by commas.",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
+Object.assign(L.ar,{gsign:"الدخول بحساب Google",gateT:"منصة ستارك",gateP:"سجّل دخولك بحساب Google اللي أضافه المشرف.",noAccess:"حسابك غير مضاف للفريق",noAccessP:"اطلب من المشرف يضيف هذا الإيميل في صفحة الفريق:",other:"استخدم حساب آخر",loading:"جاري التحميل…",account:"الحساب",gmail:"إيميل Google",roleL:"الدور",member:"عضو",director:"مدير",admin:"مشرف إداري",orgT:"الهيكل التنظيمي",expsT:"التجارب والورش",orgDir:"مدير المعامل",orgLead:"قائد الفريق",orgMem:"الأعضاء (افصل بفاصلة)",orgOpen:"مفتوح للانضمام",orgHint:"اكتب الأسماء كما تظهر في المنصة، وافصل بينها بفاصلة.",cloudOn:"متصل بالسحابة",notCfg:"المنصة غير مهيأة بعد.",dirOnly:"هذا الإجراء للمدير فقط"});
+Object.assign(L.en,{gsign:"Sign in with Google",gateT:"STARK platform",gateP:"Sign in with the Google account your supervisor added.",noAccess:"Your account is not on the team yet",noAccessP:"Ask your supervisor to add this email on the People page:",other:"Use another account",loading:"Loading…",account:"Account",gmail:"Google email",roleL:"Role",member:"Member",director:"Director",admin:"Admin",orgT:"Org chart",expsT:"Experiments",orgDir:"Labs director",orgLead:"Team lead",orgMem:"Members (comma-separated)",orgOpen:"Open to join",orgHint:"Type names as they appear on the platform, separated by commas.",cloudOn:"Connected to the cloud",notCfg:"The platform is not configured yet.",dirOnly:"Only a director can do this"});
 const GLOGO='<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
 function authed(){return !!me}
 function vLogin(){
@@ -1495,7 +1553,19 @@ const oPeople=(lead,ms)=>`${lead?oChip(lead,true):''}${(ms||[]).filter(n=>n!==le
 /* ---- org chart ↔ real people ---- */
 const TEAM_RX=[[/motor/i,'Motors'],[/production/i,'Production Operations'],[/electronic/i,'Electronics'],[/hydraul|pneumat/i,'Hydraulics & Pneumatics'],[/chemi|process/i,'Chemistry & Process Control'],[/flexible|fms/i,'Flexible Manufacturing System'],[/cnc/i,'CNC'],[/twin/i,'Digital Twin'],[/measure/i,'Measurements']];
 function orgUnits(o){const u=[];(o||ORG()).depts.forEach((d,di)=>{if(d.teams)d.teams.forEach((tm,ti)=>u.push({id:di+'_'+ti,x:tm,label:oN(tm)}));else u.push({id:''+di,x:d,label:oN(d)})});return u}
-function teamByLabel(o,l){const h=TEAM_RX.find(([rx])=>rx.test(l));return h?o.depts.flatMap(d=>d.teams||[]).find(t=>t.en===h[1])||null:null}
+function teamByLabel(o,l){const ts=o.depts.flatMap(d=>d.teams||[]),L=String(l||'').trim().toLowerCase(),eq=x=>String(x||'').trim().toLowerCase()===L;
+  const hit=ts.find(t=>eq(t.en)||eq(t.ar)||(t.aliases||[]).some(eq));if(hit)return hit;
+  const h=TEAM_RX.find(([rx])=>rx.test(l));if(!h)return null;const k=h[1].toLowerCase(),e2=x=>String(x||'').toLowerCase()===k;
+  return ts.find(t=>e2(t.en)||(t.aliases||[]).some(e2))||null}
+const teamId=x=>x.id||(x.id='tm-'+String(x.en||x.ar||'x').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));
+function allTeams(){return ORG().depts.flatMap(d=>d.teams||[]).map(x=>(teamId(x),x))}
+const teamById=id=>allTeams().find(x=>x.id===id)||null;
+const teamLabel=id=>{const x=teamById(id);return x?oN(x):''};
+function canTeam(id){if(isDir||isAdm)return true;const x=teamById(id),me=ME();return !!x&&(x.lead===me||(x.members||[]).includes(me))}
+function teamSel(id,val,all){const A=lang==='ar';return `<select id="${id}">${all?`<option value="">${A?'كل الفرق':'All teams'}</option>`:`<option value="">${A?'— بدون فريق —':'— no team —'}</option>`}${allTeams().map(x=>`<option value="${esc(x.id)}" ${x.id===val?'selected':''}>${esc(oN(x))}</option>`).join('')}</select>`}
+function csvCopy(rows,btn){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',txt=rows.map(r=>r.map(q).join(',')).join('\n');
+  const done=m=>{if(btn){const o=btn.textContent;btn.textContent=m;setTimeout(()=>btn.textContent=o,1600)}};
+  try{navigator.clipboard.writeText(txt).then(()=>done('✓'),()=>done('✗'))}catch(e){done('✗')}}
 const canOrg=()=>isDir||isAdm;
 function realNames(){return [...new Set([...people(),...MEMBERS.map(m=>m.name)])]}
 function orgLink(){if(!canOrg()||!MEMBERS.length)return false;const names=realNames();let ch=false;
@@ -1521,15 +1591,32 @@ function vOrg(){const o=ORG();
      ${d.teams?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">${d.teams.map((tm,i)=>`<div style="border:1px solid var(--g4);border-radius:10px;padding:8px"><div class="tm" style="font-weight:700;color:var(--g1)">${i+1}. ${esc(oN(tm))}</div><div style="margin-top:4px">${oPeople(tm.lead,tm.members)}</div></div>`).join('')}</div>`:''}</div>`).join('')}
    <div class="tm" style="margin-top:10px">★ ${t('orgLead')}${isDir||isAdm?(lang==='ar'?' · الاسم المنقط مع ؟ = غير مرتبط بحساب في المنصة':' · dashed name with ? = not linked to a platform account'):''}</div></div>`}
 const splitN=s=>String(s||'').split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
-function orgEdit(){if(!isDir)return alert(t('dirOnly'));const o=ORG();let i=0;const nm=realNames(),f=(x,id)=>`<label class="f">★ ${t('orgLead')}</label><select id="og_l${id}"><option value="">—</option>${[...new Set([x.lead,...nm].filter(Boolean))].map(n=>`<option ${n===x.lead?'selected':''}>${esc(n)}</option>`).join('')}</select>
-   ${x.teams&&id.indexOf('_')<0?'':`<label class="f">${t('orgMem')}</label><textarea id="og_m${id}" rows="2">${esc((x.members||[]).join('، '))}</textarea>`}`;
+function orgEdit(){if(!isDir)return alert(t('dirOnly'));const o=ORG(),A=lang==='ar',nm=realNames();
+  const lead=(x,id)=>`<label class="f">★ ${t('orgLead')}</label><select id="og_l${id}"><option value="">—</option>${[...new Set([x.lead,...nm].filter(Boolean))].map(n=>`<option ${n===x.lead?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+  const mem=(x,id)=>`<label class="f">${t('orgMem')}</label><textarea id="og_m${id}" rows="2">${esc((x.members||[]).join('، '))}</textarea>`;
   sheet(`<h3>🏛 ${t('orgT')}</h3><div class="tm" style="margin-bottom:8px">${t('orgHint')}</div>
-   ${o.depts.map((d,di)=>`<h4 class="sec">${esc(oN(d))}</h4>${f(d,''+di)}${d.teams?d.teams.map((tm,ti)=>`<div style="margin:8px 0 0 10px"><b class="tm">${ti+1}. ${esc(oN(tm))}</b>${f(tm,di+'_'+ti)}</div>`).join(''):''}`).join('')}
+   ${o.depts.map((d,di)=>`<h4 class="sec">${esc(oN(d))}</h4>${lead(d,''+di)}${d.teams?'':mem(d,''+di)}
+    ${d.teams?d.teams.map((tm,ti)=>{const id=di+'_'+ti;return `<div style="margin:10px 0 0;border:1px solid var(--g4);border-radius:10px;padding:8px">
+      <div class="duo"><div><label class="f">${A?'الاسم بالعربي':'Arabic name'}</label><input id="og_ar${id}" value="${esc(tm.ar)}"></div><div><label class="f">${A?'الاسم بالإنجليزي':'English name'}</label><input id="og_en${id}" value="${esc(tm.en)}" style="direction:ltr"></div></div>
+      ${lead(tm,id)}${mem(tm,id)}
+      <label class="f">${A?'دمج هذا الفريق في':'Merge this team into'}</label><select id="og_mg${id}"><option value="">${A?'— لا دمج —':'— no merge —'}</option>${d.teams.filter(x=>x!==tm).map(x=>`<option value="${esc(teamId(x))}">${esc(oN(x))}</option>`).join('')}</select>
+      ${tm.aliases&&tm.aliases.length?`<div class="tm" style="margin-top:4px">${A?'دُمج فيه':'Merged in'}: ${esc(tm.aliases.join('، '))}</div>`:''}</div>`}).join('')+`<button class="btn sec sm" style="margin-top:10px" onclick="orgAddTeam(${di})">＋ ${A?'إضافة فريق':'Add team'}</button>`:''}`).join('')}
+   <div class="tm" style="margin-top:10px">${A?'الدمج ينقل الأعضاء والأجهزة والتجارب للفريق الآخر، ويحفظ الاسم القديم عشان التسجيلات القديمة توصل للفريق الصح.':'Merging moves members, inventory and experiments to the other team, and keeps the old name so earlier registrations still land in the right team.'}</div>
    <div class="row" style="margin-top:14px"><button class="btn sm" onclick="orgSave()">${t('save')}</button><button class="btn sec sm" onclick="closeM()">${t('cancel')}</button></div>`)}
-function orgSave(){const o=ORG(),g=id=>{const e=document.getElementById(id);return e?e.value:null};
+function orgSave(keep){const o=ORG(),g=id=>{const e=document.getElementById(id);return e?e.value:null},uq=a=>[...new Set(a.filter(Boolean))];
   o.depts.forEach((d,di)=>{d.lead=(g('og_l'+di)||'').trim();if(!d.teams)d.members=splitN(g('og_m'+di));
-    (d.teams||[]).forEach((tm,ti)=>{tm.lead=(g('og_l'+di+'_'+ti)||'').trim();tm.members=splitN(g('og_m'+di+'_'+ti))})});
-  save();closeM();render()}
+    (d.teams||[]).forEach((tm,ti)=>{const id=di+'_'+ti;teamId(tm);const ar=(g('og_ar'+id)||'').trim(),en=(g('og_en'+id)||'').trim();
+      if(ar)tm.ar=ar;if(en&&en!==tm.en){tm.aliases=uq([...(tm.aliases||[]),tm.en]);tm.en=en}
+      tm.lead=(g('og_l'+id)||'').trim();tm.members=splitN(g('og_m'+id));tm._mg=g('og_mg'+id)||''});
+    if(d.teams){const merging=d.teams.filter(x=>x._mg);
+      merging.forEach(src=>{const tgt=d.teams.find(x=>x.id===src._mg);if(!tgt||tgt._mg)return;
+        tgt.members=uq([...(tgt.members||[]),...(src.members||[]),src.lead!==tgt.lead?src.lead:'']);
+        tgt.aliases=uq([...(tgt.aliases||[]),src.en,src.ar,...(src.aliases||[])]);
+        db.items.forEach(i=>{if(i.team===src.id)i.team=tgt.id});(db.exps||[]).forEach(x=>{if(x.team===src.id)x.team=tgt.id});src._gone=true});
+      d.teams=d.teams.filter(x=>!x._gone);d.teams.forEach(x=>delete x._mg)}});
+  save();pubLabs();if(!keep){closeM();render()}}
+function orgAddTeam(di){orgSave(true);const d=ORG().depts[di];d.teams.push({id:'tm-'+Date.now().toString(36),ar:'فريق جديد',en:'New team',lead:'',members:[]});save();orgEdit()}
+function pubLabs(){if(!isDir||!cloud||!cloud.fs)return;try{cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'public','labs'),{v:JSON.stringify(allTeams().map(x=>({en:x.en,ar:x.ar}))),at:Date.now()})}catch(e){}}
 function vPeople(){const ms=monthStart(),byName={};MEMBERS.forEach(m=>byName[m.name]=m);
   return vOrg()+(isDir||isAdm?`<div class="card"><h2>📋 ${lang==='ar'?'التسجيلات':'Registrations'}</h2><div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="/applicants?lab">${lang==='ar'?'اعتماد فريق المعامل':'Lab team approvals'}</a>${isDir?`<a class="btn sec" style="text-decoration:none" href="/applicants">${lang==='ar'?'المتقدمون والنادي':'Applicants and club'}</a>`:''}</div></div>`:'')+`<div class="card"><h2>👥 ${t('addMember')}</h2>
    <div class="duo"><div><label class="f">${t('memberName')}</label><input id="tm_new"></div><div><label class="f">${t('gmail')}</label><input id="tm_email" type="email" style="direction:ltr" placeholder="name@gmail.com"></div></div>

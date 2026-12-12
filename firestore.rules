@@ -85,6 +85,12 @@ service cloud.firestore {
       allow read, delete: if isDirector();
     }
 
+    // Public, read-only lists the registration form needs (the current lab teams).
+    match /public/{doc} {
+      allow read: if true;
+      allow write: if isDirector();
+    }
+
     // Lab team registration (students already in the lab, who skip the test with a lab code).
     // Anyone may create one record per email, always as 'pending'; only the director reads, edits and approves.
     match /lab_reg/{id} {

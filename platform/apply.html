@@ -420,7 +420,10 @@ function labCode(){$('pTime').hidden=true;$('pRoom').hidden=true;
    <div class="msg no" id="c_msg"></div><div class="row" style="margin-top:12px"><button class="btn" id="c_go">Continue</button><a href="/apply" style="color:var(--mut);font-size:14px">Back to the test</a></div></div>`;
   const go=async()=>{if(await codeOk($('c_code').value))labForm();else{$('c_msg').textContent='That code is not right. Ask your lab supervisor.';$('c_msg').classList.add('show')}};
   $('c_go').onclick=go;$('c_code').onkeydown=e=>{if(e.key==='Enter')go()};$('c_code').focus()}
-function labForm(){$('pTime').hidden=true;$('pRoom').hidden=true;
+let LABS_LIVE=null;
+async function labForm(){$('pTime').hidden=true;$('pRoom').hidden=true;
+  if(!LABS_LIVE){try{const {FS,fs}=await fsdb(),d=await FS.getDoc(FS.doc(fs,'public','labs'));const v=d.exists()?JSON.parse(d.data().v):null;LABS_LIVE=Array.isArray(v)&&v.length?v.map(x=>x.en):LABS}catch(e){LABS_LIVE=LABS}}
+  const LB=LABS_LIVE;
   app.innerHTML=`<span class="eyebrow">SMART Lab team</span><h1>Register your <em>details.</em></h1>
    <p class="lead">Fill this in once. Your lab supervisor reviews it and gives you access to the lab platform.</p>
    <div class="card"><div class="grid">
@@ -434,7 +437,7 @@ function labForm(){$('pTime').hidden=true;$('pRoom').hidden=true;
     <div><label class="f" for="l_uemail">University email</label><input id="l_uemail" type="email" maxlength="120" placeholder="@stu.kau.edu.sa" style="direction:ltr"></div>
    </div>
    <label class="f" style="margin-top:16px">Which lab teams would you like to join? Choose all that apply.</label>
-   <div class="row" id="l_labs">${LABS.map((l,i)=>`<label class="sw" data-i="${i}"><input type="checkbox" value="${esc(l)}" style="width:auto;margin:0"> ${esc(l)}</label>`).join('')}</div>
+   <div class="row" id="l_labs">${LB.map((l,i)=>`<label class="sw" data-i="${i}"><input type="checkbox" value="${esc(l)}" style="width:auto;margin:0"> ${esc(l)}</label>`).join('')}</div>
    <label class="row" style="margin-top:14px;font-size:13px;color:var(--mut);align-items:flex-start"><input type="checkbox" id="l_ok" style="width:auto;margin-top:3px"> <span style="flex:1">I agree that SMART Lab stores these details to manage the lab team.</span></label>
    <div class="msg no" id="l_msg"></div>
    <div class="row" style="margin-top:14px"><button class="btn" id="l_go">Submit</button></div></div>`;

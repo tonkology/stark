@@ -83,6 +83,10 @@ function clubView(){
 // Lab team registrations: an editable sheet. Click a cell, type, and it saves when you leave the cell.
 const rd=v=>{if(typeof v==='string'){try{return JSON.parse(v)}catch(e){return null}}return v||null};
 const TEAM_RX=[[/motor/i,'Motors'],[/production/i,'Production Operations'],[/electronic/i,'Electronics'],[/hydraul|pneumat/i,'Hydraulics & Pneumatics'],[/chemi|process/i,'Chemistry & Process Control'],[/flexible|fms/i,'Flexible Manufacturing System'],[/cnc/i,'CNC'],[/twin/i,'Digital Twin'],[/measure/i,'Measurements']];
+function teamByLabel(o,l){const ts=o.depts.flatMap(d=>d.teams||[]),L=String(l||'').trim().toLowerCase(),eq=x=>String(x||'').trim().toLowerCase()===L;
+  const hit=ts.find(t=>eq(t.en)||eq(t.ar)||(t.aliases||[]).some(eq));if(hit)return hit;
+  const h=TEAM_RX.find(([rx])=>rx.test(l));if(!h)return null;const k=h[1].toLowerCase(),e2=x=>String(x||'').toLowerCase()===k;
+  return ts.find(t=>e2(t.en)||(t.aliases||[]).some(e2))||null}
 const COLS=[['name','Name'],['phone','Mobile'],['sid','Student ID'],['college','College'],['major','Major'],['grad','Grad year'],['uemail','University email'],['labs','Labs']];
 function labView(){
   const list=lab.filter(r=>!fLab||(r.status||'pending')===fLab).sort((a,b)=>((a.status||'pending')==='pending'?0:1)-((b.status||'pending')==='pending'?0:1)||b.at-a.at);
@@ -110,7 +114,7 @@ function labView(){
         if(!team.includes(r.name))await FS.setDoc(tref,{v:JSON.stringify([...team,r.name]),by:auth.currentUser.email,at:Date.now()});
         // put them straight into the lab teams they chose on the org chart
         const oref=FS.doc(fs,'stark','org'),os=await FS.getDoc(oref),org=os.exists()?rd(os.data().v):null;
-        if(org&&Array.isArray(org.depts)){let ch=false;(r.labs||[]).forEach(l=>{const h=TEAM_RX.find(([rx])=>rx.test(l)),tm=h&&org.depts.flatMap(d=>d.teams||[]).find(t=>t.en===h[1]);
+        if(org&&Array.isArray(org.depts)){let ch=false;(r.labs||[]).forEach(l=>{const tm=teamByLabel(org,l);
           if(tm){tm.members=tm.members||[];if(!tm.members.includes(r.name)){tm.members.push(r.name);ch=true}}});
           if(ch)await FS.setDoc(oref,{v:JSON.stringify(org),by:auth.currentUser.email,at:Date.now()});
           await FS.updateDoc(FS.doc(fs,'lab_reg',id),{placed:true});r.placed=true}}
