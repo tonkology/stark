@@ -81,6 +81,8 @@ function clubView(){
     try{await navigator.clipboard.writeText(txt);e.target.textContent='Copied'}catch(_){e.target.textContent='Copy failed'}setTimeout(()=>e.target.textContent='Copy as CSV',1600)}}
 
 // Lab team registrations: an editable sheet. Click a cell, type, and it saves when you leave the cell.
+const rd=v=>{if(typeof v==='string'){try{return JSON.parse(v)}catch(e){return null}}return v||null};
+const TEAM_RX=[[/motor/i,'Motors'],[/production/i,'Production Operations'],[/electronic/i,'Electronics'],[/hydraul|pneumat/i,'Hydraulics & Pneumatics'],[/chemi|process/i,'Chemistry & Process Control'],[/flexible|fms/i,'Flexible Manufacturing System'],[/cnc/i,'CNC'],[/twin/i,'Digital Twin'],[/measure/i,'Measurements']];
 const COLS=[['name','Name'],['phone','Mobile'],['sid','Student ID'],['college','College'],['major','Major'],['grad','Grad year'],['uemail','University email'],['labs','Labs']];
 function labView(){
   const list=lab.filter(r=>!fLab||(r.status||'pending')===fLab).sort((a,b)=>((a.status||'pending')==='pending'?0:1)-((b.status||'pending')==='pending'?0:1)||b.at-a.at);
@@ -92,7 +94,7 @@ function labView(){
     <td class="ro mono">${esc(r.email)}</td><td class="ro"><span class="st ${esc(r.status||'pending')}">${esc(r.status||'pending')}</span></td>
     <td class="act">${(r.status||'pending')!=='approved'?`<button class="go" data-a="approve">Approve</button> `:''}${(r.status||'pending')!=='rejected'?`<button data-a="reject">${(r.status||'pending')==='approved'?'Remove access':'Not approved'}</button>`:`<button data-a="pending">Restore</button>`}</td></tr>`).join('')}</table></div>`
    :'<div class="note">No registrations yet. Share: stark-91dfe.web.app/apply?lab</div>'}
-  <p style="color:var(--mut);font-size:12px;margin-top:14px">Approve gives the student access to the lab platform with their personal email, and adds them to the team list. If you change an approved student's name here, change it on the People page too.</p>`;
+  <p style="color:var(--mut);font-size:12px;margin-top:14px">Approve gives the student access to the lab platform with their personal email, adds them to the team list, and places them in the lab teams they chose on the org chart. If you change an approved student's name here, change it on the People page too.</p>`;
   wire();document.getElementById('fl').onchange=e=>{fLab=e.target.value;view()};
   app.querySelectorAll('.sheet td[data-k]').forEach(td=>{
     td.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();td.blur()}if(e.key==='Escape'){td.textContent=td.dataset.v;td.blur()}};
@@ -104,8 +106,14 @@ function labView(){
   app.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const id=b.closest('tr').dataset.id,r=lab.find(x=>x.id===id),a=b.dataset.a;b.disabled=true;
     try{const em=(r.email||'').toLowerCase();
       if(a==='approve'){await FS.setDoc(FS.doc(fs,'members',em),{name:r.name,role:'member',by:auth.currentUser.email,at:Date.now()});
-        const tref=FS.doc(fs,'stark','team'),ts=await FS.getDoc(tref),team=ts.exists()&&Array.isArray(ts.data().v)?ts.data().v:[];
-        if(!team.includes(r.name))await FS.setDoc(tref,{v:[...team,r.name],by:auth.currentUser.email,at:Date.now()})}
+        const tref=FS.doc(fs,'stark','team'),ts=await FS.getDoc(tref),team=ts.exists()?(rd(ts.data().v)||[]):[];
+        if(!team.includes(r.name))await FS.setDoc(tref,{v:JSON.stringify([...team,r.name]),by:auth.currentUser.email,at:Date.now()});
+        // put them straight into the lab teams they chose on the org chart
+        const oref=FS.doc(fs,'stark','org'),os=await FS.getDoc(oref),org=os.exists()?rd(os.data().v):null;
+        if(org&&Array.isArray(org.depts)){let ch=false;(r.labs||[]).forEach(l=>{const h=TEAM_RX.find(([rx])=>rx.test(l)),tm=h&&org.depts.flatMap(d=>d.teams||[]).find(t=>t.en===h[1]);
+          if(tm){tm.members=tm.members||[];if(!tm.members.includes(r.name)){tm.members.push(r.name);ch=true}}});
+          if(ch)await FS.setDoc(oref,{v:JSON.stringify(org),by:auth.currentUser.email,at:Date.now()});
+          await FS.updateDoc(FS.doc(fs,'lab_reg',id),{placed:true});r.placed=true}}
       if(a==='reject'&&r.status==='approved'){await FS.deleteDoc(FS.doc(fs,'members',em))}
       const s=a==='approve'?'approved':a==='reject'?'rejected':'pending';
       await FS.updateDoc(FS.doc(fs,'lab_reg',id),{status:s});r.status=s}

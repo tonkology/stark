@@ -35,10 +35,10 @@ service cloud.firestore {
 
     // Platform data, one document per collection (items, missions, bookings, ...).
     // Clearances, the clearance list, the team list, the org chart and settings are director-only
-    // (admins may add names to the team list when they approve someone).
+    // (admins may update the team list and the org chart when they approve or place someone).
     match /stark/{key} {
       allow read: if isMember();
-      allow write: if isMember() && (isDirector() || !(key in ['clear', 'skills', 'team', 'config', 'org']) || (key == 'team' && isAdmin()));
+      allow write: if isMember() && (isDirector() || !(key in ['clear', 'skills', 'team', 'config', 'org']) || (key in ['team', 'org'] && isAdmin()));
     }
 
     match /smartlab_snaps/{day} {

@@ -1321,7 +1321,7 @@ function vPeople(){const ms=monthStart();return `<div class="card"><h2>👥 ${t(
     return `<div class="rowx" style="cursor:pointer" onclick="personSheet('${jsq(n)}')"><div><div class="tt"><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}${rq?` <span class="tag tg-out">🎖 ${rq}</span>`:''}</div>
      <div class="tm">${t('openT')} ${ts.filter(x=>x.status==='todo'||x.status==='doing').length} · ${t('tReview')} ${ts.filter(x=>x.status==='review').length} · ${t('tDone')} ${ts.filter(x=>x.status==='done').length} · ${hoursOf(n,ms).toFixed(1)} h · 🎖 ${db.skills.filter(s=>isCleared(n,s.id)).length}</div></div><span>›</span></div>`}).join(''):'<div class="empty">—</div>'}</div>`}
 function personSheet(n){const ts=db.tasks.filter(x=>x.assignee===n&&x.status!=='done');
-  sheet(`<h3><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}</h3>${recKpis(n)}${regCard(regOf(n))}
+  sheet(`<h3><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}</h3>${recKpis(n)}${teamsCard(n)}${regCard(regOf(n))}
    <h4 class="sec">🎖 ${t('clearances')}</h4>${skillGrid(n,true)}
    <h4 class="sec">✅ ${t('tasks')}</h4>${ts.map(taskRow).join('')||`<div class="empty">${t('noTasks')}</div>`}
    <div class="row" style="margin-top:14px"><button class="btn sm" onclick="printSum('${jsq(n)}')">🖨 ${t('printSum')}</button>
@@ -1446,7 +1446,7 @@ function splitDb(){const o={},meta={},conf={};for(const k in db){if(SKIP_KEYS.in
   o.meta=JSON.stringify(meta);o.config=JSON.stringify(conf);return o}
 function applyDoc(id,v){let x;try{x=JSON.parse(v)}catch(e){return}if(id==='meta'||id==='config')Object.assign(db,x);else db[id]=x}
 function cloudPush(){if(!cloud||!cloud.ready||!me)return;clearTimeout(pushT);pushT=setTimeout(async()=>{
-  const p=splitDb(),w=[];for(const k in p){if(p[k]===lastSent[k])continue;if(!isDir&&OWNER_KEYS.includes(k))continue;
+  const p=splitDb(),w=[];for(const k in p){if(p[k]===lastSent[k])continue;if(!isDir&&OWNER_KEYS.includes(k)&&!(isAdm&&(k==='org'||k==='team')))continue;
     if(p[k].length>950000){setSS('err',k+': too large');continue}
     lastSent[k]=p[k];w.push(cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'stark',k),{v:p[k],by:me.email,at:Date.now()}))}
   try{await Promise.all(w);setSS('on')}catch(e){setSS('err',e.code||e.message)}},500)}
@@ -1461,7 +1461,8 @@ function dailySnap(){if(!cloud||!isDir)return;const today=new Date().toISOString
     cfg.lastSnap=today;saveCfg()}catch(e){}})()}
 async function loadMembers(){if(!isDir&&!isAdm)return;try{const qs=await cloud.FS.getDocs(cloud.FS.collection(cloud.fs,'members'));
   MEMBERS=qs.docs.map(d=>Object.assign({email:d.id},d.data()));softRender()}catch(e){}
-  try{const rs=await cloud.FS.getDocs(cloud.FS.collection(cloud.fs,'lab_reg'));REGS={};rs.docs.forEach(d=>{REGS[d.id]=d.data()});softRender()}catch(e){}}
+  try{const rs=await cloud.FS.getDocs(cloud.FS.collection(cloud.fs,'lab_reg'));REGS={};rs.docs.forEach(d=>{REGS[d.id]=d.data()})}catch(e){}
+  try{const a=orgLink(),b=await placeRegs();if(a||b)save()}catch(e){}softRender()}
 function regOf(n){const m=MEMBERS.find(x=>x.name===n);if(m&&REGS[m.email])return REGS[m.email];return Object.values(REGS).find(r=>r.name===n&&r.status==='approved')||null}
 function regLine(r){if(!r)return '';const labs=(r.labs||[]).map(l=>`<span class="tag" style="background:var(--g5);color:var(--g1);margin:2px 2px 0 0">🧪 ${esc(l)}</span>`).join('');
   return `<div class="tm" style="margin-top:3px">${[r.major,r.grad?(lang==='ar'?'تخرج ':'Grad ')+r.grad:'',r.phone].filter(Boolean).map(esc).join(' · ')}</div>${labs?`<div style="margin-top:2px">${labs}</div>`:''}`}
@@ -1489,16 +1490,38 @@ const ORG_SEED={depts:[
   {ar:'معمل القياسات',en:'Measurements',lead:'',members:['وعد','أرين','دانة']}]}]};
 function ORG(){if(!db.org||!Array.isArray(db.org.depts)){db.org=JSON.parse(JSON.stringify(ORG_SEED));if(isDir)save()}return db.org}
 const oN=x=>lang==='ar'?x.ar:x.en;
-const oPeople=(lead,ms)=>`${lead?`<span class="pill" style="cursor:default;background:var(--g1);color:#fff;border-color:var(--g1)">★ ${esc(lead)}</span>`:''}${(ms||[]).map(n=>`<span class="pill" style="cursor:default">${esc(n)}</span>`).join('')}${!lead&&!(ms||[]).length?`<span class="tm">${t('orgOpen')}</span>`:''}`;
+const oChip=(n,lead)=>{const ok=!(isDir||isAdm)||realNames().includes(n);return `<span class="pill" ${ok&&(isDir||isAdm)?`onclick="personSheet('${jsq(n)}')"`:''} title="${ok?'':(lang==='ar'?'غير مرتبط بحساب':'Not linked to an account')}" style="${lead?'background:var(--g1);color:#fff;border-color:var(--g1);':''}${ok?'':'border-style:dashed;opacity:.7;'}cursor:${ok&&(isDir||isAdm)?'pointer':'default'}">${lead?'★ ':''}${esc(n)}${ok?'':' ?'}</span>`};
+const oPeople=(lead,ms)=>`${lead?oChip(lead,true):''}${(ms||[]).filter(n=>n!==lead).map(n=>oChip(n)).join('')}${!lead&&!(ms||[]).length?`<span class="tm">${t('orgOpen')}</span>`:''}`;
+/* ---- org chart ↔ real people ---- */
+const TEAM_RX=[[/motor/i,'Motors'],[/production/i,'Production Operations'],[/electronic/i,'Electronics'],[/hydraul|pneumat/i,'Hydraulics & Pneumatics'],[/chemi|process/i,'Chemistry & Process Control'],[/flexible|fms/i,'Flexible Manufacturing System'],[/cnc/i,'CNC'],[/twin/i,'Digital Twin'],[/measure/i,'Measurements']];
+function orgUnits(o){const u=[];(o||ORG()).depts.forEach((d,di)=>{if(d.teams)d.teams.forEach((tm,ti)=>u.push({id:di+'_'+ti,x:tm,label:oN(tm)}));else u.push({id:''+di,x:d,label:oN(d)})});return u}
+function teamByLabel(o,l){const h=TEAM_RX.find(([rx])=>rx.test(l));return h?o.depts.flatMap(d=>d.teams||[]).find(t=>t.en===h[1])||null:null}
+const canOrg=()=>isDir||isAdm;
+function realNames(){return [...new Set([...people(),...MEMBERS.map(m=>m.name)])]}
+function orgLink(){if(!canOrg()||!MEMBERS.length)return false;const names=realNames();let ch=false;
+  const fix=n=>{if(!n||names.includes(n))return n;const c=names.filter(x=>x.startsWith(n+' '));if(c.length===1){ch=true;return c[0]}return n};
+  ORG().depts.forEach(d=>{d.lead=fix(d.lead);d.members=[...new Set((d.members||[]).map(fix))];(d.teams||[]).forEach(t=>{t.lead=fix(t.lead);t.members=[...new Set((t.members||[]).map(fix))]})});return ch}
+async function placeRegs(){if(!canOrg())return false;const o=ORG();let ch=false;
+  for(const [em,r] of Object.entries(REGS)){if(r.status!=='approved'||r.placed)continue;
+    TK();if(!db.team.includes(r.name)){db.team.push(r.name);ch=true}
+    (r.labs||[]).forEach(l=>{const tm=teamByLabel(o,l);if(tm&&!tm.members.includes(r.name)){tm.members.push(r.name);ch=true}});
+    r.placed=true;try{await cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'lab_reg',em),{placed:true},{merge:true})}catch(e){}}
+  return ch}
+function teamsOf(n){return orgUnits().filter(u=>u.x.lead===n||(u.x.members||[]).includes(n))}
+function toggleTeam(n,id){if(!canOrg())return;const u=orgUnits().find(z=>z.id===id);if(!u)return;const m=u.x.members=u.x.members||[];
+  if(m.includes(n)||u.x.lead===n){u.x.members=m.filter(k=>k!==n);if(u.x.lead===n)u.x.lead=''}else m.push(n);save();personSheet(n)}
+function teamsCard(n){const mine=teamsOf(n).map(u=>u.id),A=lang==='ar';
+  return `<h4 class="sec">🏛 ${A?'الفرق':'Teams'}</h4><div style="margin-bottom:6px">${orgUnits().map(u=>{const on=mine.includes(u.id),lead=u.x.lead===n;
+    return (on||canOrg())?`<span class="pill" ${canOrg()?`onclick="toggleTeam('${jsq(n)}','${u.id}')"`:''} style="${on?'background:var(--g1);color:#fff;border-color:var(--g1);':'opacity:.55;'}cursor:${canOrg()?'pointer':'default'}">${lead?'★ ':''}${esc(u.label)}</span>`:''}).join('')}</div>${canOrg()?`<div class="tm">${A?'اضغط على الفريق لإضافته أو إزالته.':'Tap a team to add or remove them.'}</div>`:''}`}
 function vOrg(){const o=ORG();
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">🏛 ${t('orgT')}</h2>${isDir?`<button class="btn sec sm" onclick="orgEdit()">${t('edit')}</button>`:''}</div>
    <div class="tm" style="margin:4px 0 6px">${t('orgDir')}: ${lang==='ar'?'د. محمد تنكل':'Dr. Mohammed Tonkal'}</div>
    ${o.depts.map(d=>`<div style="border-top:1px solid var(--g4);padding-top:10px;margin-top:10px"><div class="tt" style="font-weight:800">${esc(oN(d))}</div>
      <div class="tm" style="margin:2px 0 6px">${esc(lang==='ar'?d.scopeAr:d.scopeEn)}</div>${d.teams?(d.lead?oPeople(d.lead,[]):''):oPeople(d.lead,d.members)}
      ${d.teams?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">${d.teams.map((tm,i)=>`<div style="border:1px solid var(--g4);border-radius:10px;padding:8px"><div class="tm" style="font-weight:700;color:var(--g1)">${i+1}. ${esc(oN(tm))}</div><div style="margin-top:4px">${oPeople(tm.lead,tm.members)}</div></div>`).join('')}</div>`:''}</div>`).join('')}
-   <div class="tm" style="margin-top:10px">★ ${t('orgLead')}</div></div>`}
+   <div class="tm" style="margin-top:10px">★ ${t('orgLead')}${isDir||isAdm?(lang==='ar'?' · الاسم المنقط مع ؟ = غير مرتبط بحساب في المنصة':' · dashed name with ? = not linked to a platform account'):''}</div></div>`}
 const splitN=s=>String(s||'').split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
-function orgEdit(){if(!isDir)return alert(t('dirOnly'));const o=ORG();let i=0;const f=(x,id)=>`<label class="f">★ ${t('orgLead')}</label><input id="og_l${id}" value="${esc(x.lead||'')}">
+function orgEdit(){if(!isDir)return alert(t('dirOnly'));const o=ORG();let i=0;const nm=realNames(),f=(x,id)=>`<label class="f">★ ${t('orgLead')}</label><select id="og_l${id}"><option value="">—</option>${[...new Set([x.lead,...nm].filter(Boolean))].map(n=>`<option ${n===x.lead?'selected':''}>${esc(n)}</option>`).join('')}</select>
    ${x.teams&&id.indexOf('_')<0?'':`<label class="f">${t('orgMem')}</label><textarea id="og_m${id}" rows="2">${esc((x.members||[]).join('، '))}</textarea>`}`;
   sheet(`<h3>🏛 ${t('orgT')}</h3><div class="tm" style="margin-bottom:8px">${t('orgHint')}</div>
    ${o.depts.map((d,di)=>`<h4 class="sec">${esc(oN(d))}</h4>${f(d,''+di)}${d.teams?d.teams.map((tm,ti)=>`<div style="margin:8px 0 0 10px"><b class="tm">${ti+1}. ${esc(oN(tm))}</b>${f(tm,di+'_'+ti)}</div>`).join(''):''}`).join('')}
@@ -1544,7 +1567,7 @@ async function cloudBoot(){
         if(MODE!==want){location.replace(isDir?'director.html':'index.html');return}
         me={email,uid:u.uid};cfg.device=(mem&&mem.name)||u.displayName||email;cfg.authed=cfg.device;saveCfg();unlocked=true;
         FS.onSnapshot(FS.collection(fs,'stark'),snap=>{let ch=false;
-          snap.docChanges().forEach(c=>{if(c.type==='removed')return;const id=c.doc.id,v=(c.doc.data()||{}).v;if(typeof v!=='string'||v===lastSent[id])return;lastSent[id]=v;applying=true;try{applyDoc(id,v)}finally{applying=false}ch=true});
+          snap.docChanges().forEach(c=>{if(c.type==='removed')return;const id=c.doc.id;let v=(c.doc.data()||{}).v;if(v&&typeof v==='object')v=JSON.stringify(v);if(typeof v!=='string'||v===lastSent[id])return;lastSent[id]=v;applying=true;try{applyDoc(id,v)}finally{applying=false}ch=true});
           const first=!cloud.ready;cloud.ready=true;
           try{localStorage.setItem('sml_db',JSON.stringify(db))}catch(e){}
           if(first){DB2();if(isDir&&!db.team.includes(cfg.device)){db.team.push(cfg.device)}save();dailySnap();loadMembers();render()}else if(ch)softRender();
