@@ -1312,7 +1312,7 @@ function openExp(id){const x=EXPS().find(e=>e.id===id);if(!x)return;const A=lang
    ${usedIn(x.id).length?`<h4 class="sec">🎓 ${A?'مستخدمة في':'Used in'}</h4>${usedIn(x.id).map(c=>`<span class="pill" onclick="openCrs('${c.id}')">${esc(c.code||c.id)} · ${esc(c.title)}</span>`).join('')}`:''}
    ${Lk('📐',A?'الرسومات والمخططات':'Figures & diagrams',x.figs)}${Lk('🎬',A?'صور وفيديو للتسويق':'Media for marketing',x.media)}
    <div class="hint" style="margin-top:8px">${A?'آخر تعديل':'Last edit'}: ${esc(x.by||'—')} · ${fdate(x.at)}</div>
-   <div class="row" style="margin-top:14px">${canTeam(x.team)||x.owner===ME()?`<button class="btn sm" onclick="expForm('${x.id}')">${t('edit')}</button>`:''}<button class="btn sec sm" onclick="closeM()">${t('cancel')}</button>${isDir||isAdm?`<button class="btn dang sm" style="margin-inline-start:auto" onclick="delExp('${x.id}')">${t('del')}</button>`:''}</div>`)}
+   <div class="row" style="margin-top:14px">${canTeam(x.team)||x.owner===ME()?`<button class="btn sm" onclick="expForm('${x.id}')">${t('edit')}</button>`:''}${x.owner&&(x.owner===ME()||isDir||isAdm)?`<button class="btn sec sm" onclick="closeM();ctForm('${esc(jsq(x.owner))}',{type:'exp',title:'${esc(jsq(x.title))}',ref:'${x.id}',team:'${x.team||''}',hours:2})">🏅 ${A?'سجّلها كمساهمة':'Log as contribution'}</button>`:''}<button class="btn sec sm" onclick="closeM()">${t('cancel')}</button>${isDir||isAdm?`<button class="btn dang sm" style="margin-inline-start:auto" onclick="delExp('${x.id}')">${t('del')}</button>`:''}</div>`)}
 function expForm(id){expImgs=[];const x=id?EXPS().find(e=>e.id===id):{team:exTeam||(allTeams().find(z=>canTeam(z.id))||{}).id,level:'beg',status:'draft',owner:ME()},A=lang==='ar';
   const ta=(k,lab,v,r)=>`<label class="f">${lab}</label><textarea id="ex_${k}" dir="auto" rows="${r||2}">${esc(v||'')}</textarea>`;
   const teams=allTeams().filter(z=>canTeam(z.id)||z.id===x.team);
@@ -1423,6 +1423,54 @@ async function crsAIgo(){const A=lang==='ar',v=k=>document.getElementById('ga_'+
     const j=await askPost(payload),a=j.answer||j;
     crsForm('',{type:v('type'),status:'draft',title:a.title,audience:a.audience||v('aud'),desc:a.desc,outcomes:a.outcomes,prereq:a.prereq,assessment:a.assessment,sessions:a.sessions||[],gaps:a.gaps||[]})}
   catch(e){m.textContent=(A?'تعذّر: ':'Failed: ')+(e.message||e);b.disabled=false;b.textContent=A?'✨ ولّد':'✨ Generate'}}
+/* ================= contribution record (not a promise of payment) ================= */
+const CT_TY=[['exp','توثيق تجربة','Documented an experiment',10],['fix','إصلاح أو تشغيل جهاز','Fixed or got equipment running',6],['inv','جرد وتوثيق أجهزة','Inventory & documentation',4],['teach','تدريس أو تدريب','Taught or trained',8],['workshop','تنظيم ورشة أو فعالية','Ran a workshop or event',8],['media','محتوى إعلامي','Media & content',4],['other','أخرى','Other',2]];
+const ctTy=k=>CT_TY.find(x=>x[0]===k)||CT_TY[CT_TY.length-1];
+let CONTRIB=[];
+async function loadContrib(){if(!cloud||!cloud.fs||!me)return;try{const C=cloud.FS,col=C.collection(cloud.fs,'contrib');
+  const qs=await C.getDocs(isDir||isAdm?col:C.query(col,C.where('email','==',(me.email||'').toLowerCase())));CONTRIB=qs.docs.map(d=>Object.assign({id:d.id},d.data()));softRender()}catch(e){}}
+const ctOf=n=>CONTRIB.filter(c=>c.name===n);
+const ctPts=n=>ctOf(n).filter(c=>c.status==='verified').reduce((s,c)=>s+(+c.points||0),0);
+function ctCard(n){const A=lang==='ar',L=ctOf(n),v=L.filter(c=>c.status==='verified'),hrs=v.reduce((s,c)=>s+(+c.hours||0),0);
+  const mine=EXPS().filter(e=>e.owner===n&&usedIn(e.id).length);const canLog=n===ME()||canOrg();
+  if(!L.length&&!canLog&&!mine.length)return '';
+  return `<h4 class="sec">🏅 ${A?'سجل المساهمات':'Contribution record'}</h4>
+   <div class="row" style="gap:6px;margin-bottom:6px"><span class="pill" style="cursor:default">${A?'نقاط معتمدة':'Verified points'}: <b>${ctPts(n)}</b></span><span class="pill" style="cursor:default">${A?'ساعات معتمدة':'Verified hours'}: <b>${hrs}</b></span><span class="pill" style="cursor:default">${A?'بانتظار الاعتماد':'Pending'}: ${L.filter(c=>c.status==='pending').length}</span></div>
+   ${L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(c=>`<div class="logrow">${c.status==='verified'?'✅':c.status==='rejected'?'✖️':'⏳'} <b>${esc(c.title)}</b> <span class="t">· ${A?ctTy(c.type)[1]:ctTy(c.type)[2]} · ${esc(c.date||'')} · ${+c.hours||0} ${A?'س':'h'}${c.status==='verified'?' · '+(+c.points||0)+(A?' نقطة':' pts'):''}</span>${c.evidence?` <a href="${esc(c.evidence)}" target="_blank" rel="noopener">${A?'الدليل':'Evidence'}</a>`:''}${c.note?`<div class="t">${esc(c.note)}</div>`:''}</div>`).join('')||`<div class="empty">${A?'لا مساهمات مسجلة بعد':'No contributions logged yet'}</div>`}
+   ${mine.length?`<div class="tm" style="margin-top:6px">🎓 ${A?'تجاربه المستخدمة في دورات':'Their experiments used in courses'}: ${mine.map(e=>esc(e.title)+' ('+usedIn(e.id).map(c=>esc(c.code||c.id)).join('، ')+')').join(' · ')}</div>`:''}
+   ${canLog?`<button class="btn sec sm" style="margin-top:8px" onclick="ctForm('${jsq(n)}')">＋ ${A?'سجّل مساهمة':'Log a contribution'}</button>`:''}
+   <div class="tm" style="margin-top:6px">${A?'هذا سجل للتقدير والتوثيق، وليس وعداً بمقابل مالي.':'This is a record for recognition, not a promise of payment.'}</div>`}
+function ctForm(n,pre){const A=lang==='ar',p=pre||{},self=!(isDir||isAdm);if(self)n=ME();
+  sheet(`<h3>🏅 ${A?'تسجيل مساهمة':'Log a contribution'}</h3>
+   <label class="f">${A?'الشخص':'Person'}</label>${self?`<input value="${esc(n)}" disabled>`:`<select id="ct_name">${[...new Set([n,...realNames()].filter(Boolean))].map(x=>`<option ${x===n?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+   <div class="duo"><div><label class="f">${A?'النوع':'Type'}</label><select id="ct_type">${CT_TY.map(x=>`<option value="${x[0]}" ${p.type===x[0]?'selected':''}>${A?x[1]:x[2]}</option>`).join('')}</select></div>
+    <div><label class="f">${A?'التاريخ':'Date'}</label><input id="ct_date" type="date" value="${esc(p.date||todayStr())}"></div></div>
+   <label class="f">${A?'وش سويت؟':'What was done?'} *</label><input id="ct_title" dir="auto" maxlength="200" value="${esc(p.title||'')}" placeholder="${A?'مثال: صلّحت تسريب وحدة الهواء في خط FMS':'e.g. fixed the air-service-unit leak on the FMS line'}">
+   <div class="duo"><div><label class="f">${A?'الساعات':'Hours'}</label><input id="ct_hours" type="number" min="0" max="200" step="0.5" value="${+p.hours||1}"></div>
+    <div><label class="f">🏛 ${A?'الفريق':'Team'}</label>${teamSel('ct_team',p.team||'')}</div></div>
+   <label class="f">${A?'رابط الدليل (صورة، ملف، فيديو)':'Evidence link (photo, file, video)'}</label><input id="ct_ev" type="url" style="direction:ltr" placeholder="https://" value="${esc(p.evidence||'')}">
+   <input type="hidden" id="ct_ref" value="${esc(p.ref||'')}">
+   <div class="tm" style="margin-top:8px">${A?'يراجعها مدير المعامل أو المشرف الإداري ويعتمدها. بعد الاعتماد تنقفل ولا تتعدل.':'The labs director or an admin reviews and verifies it. Once verified it is locked.'}</div>
+   <div class="row" style="margin-top:14px"><button class="btn" id="ct_go" onclick="ctSave()">${t('save')}</button><button class="btn sec" onclick="closeM()">${t('cancel')}</button></div>`)}
+async function ctSave(){const A=lang==='ar',v=k=>{const e=document.getElementById('ct_'+k);return e?e.value.trim():''};
+  const name=v('name')||ME(),m=MEMBERS.find(x=>x.name===name),email=(isDir||isAdm)?(m?m.email:(name===ME()&&me?me.email:'')):(me&&me.email||'');
+  if(!v('title'))return alert(t('need'));if(!email)return alert(A?'هذا الشخص ما عنده حساب في المنصة بعد.':'This person has no platform account yet.');
+  const o={name,email:email.toLowerCase(),type:v('type'),title:v('title').slice(0,200),date:v('date'),hours:Math.max(0,Math.min(200,+v('hours')||0)),evidence:/^https?:\/\//i.test(v('ev'))?v('ev'):'',ref:v('ref'),team:v('team'),points:0,status:'pending',by:(me.email||'').toLowerCase(),at:new Date().toISOString(),note:''};
+  const id='C'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);document.getElementById('ct_go').disabled=true;
+  try{await cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'contrib',id),o);CONTRIB.unshift(Object.assign({id},o));closeM();personSheet(name)}
+  catch(e){document.getElementById('ct_go').disabled=false;alert((A?'تعذّر الحفظ: ':'Could not save: ')+(e.code||e.message))}}
+function ctReview(){if(!(isDir||isAdm))return;const A=lang==='ar',P=CONTRIB.filter(c=>c.status==='pending');
+  sheet(`<h3>🏅 ${A?'مساهمات بانتظار الاعتماد':'Contributions to review'} (${P.length})</h3>
+   ${P.map(c=>`<div style="border:1px solid var(--g4);border-radius:10px;padding:8px;margin-top:8px"><div class="tt"><b>${esc(c.name)}</b> · ${esc(c.title)}</div>
+     <div class="tm">${A?ctTy(c.type)[1]:ctTy(c.type)[2]} · ${esc(c.date)} · ${+c.hours||0} ${A?'س':'h'}${c.team?' · 🏛 '+esc(teamLabel(c.team)):''}${c.evidence?` · <a href="${esc(c.evidence)}" target="_blank" rel="noopener">${A?'الدليل':'Evidence'}</a>`:''}</div>
+     <div class="row" style="margin-top:6px"><input id="cp_${c.id}" type="number" min="0" max="1000" value="${ctTy(c.type)[3]}" style="width:80px"> ${A?'نقطة':'pts'}<input id="cn_${c.id}" dir="auto" placeholder="${A?'ملاحظة (اختياري)':'Note (optional)'}" style="flex:1;min-width:120px">
+      <button class="btn sm" onclick="ctDecide('${c.id}','verified')">✅ ${A?'اعتماد':'Verify'}</button><button class="btn sec sm" onclick="ctDecide('${c.id}','rejected')">✖️ ${A?'رفض':'Reject'}</button></div></div>`).join('')||`<div class="empty">${A?'لا يوجد شي بانتظار الاعتماد':'Nothing waiting'}</div>`}
+   <div class="tm" style="margin-top:10px">${A?'النقاط مقياس للمساهمة وليست مبلغاً. الاعتماد نهائي.':'Points measure contribution; they are not money. Verifying is final.'}</div>
+   <div class="row" style="margin-top:12px"><button class="btn sec sm" onclick="ctCsv(this)">⬇ CSV</button><button class="btn sec sm" onclick="closeM()">${t('cancel')}</button></div>`)}
+async function ctDecide(id,st){const c=CONTRIB.find(x=>x.id===id);if(!c)return;const pts=Math.max(0,Math.min(1000,+document.getElementById('cp_'+id).value||0)),note=document.getElementById('cn_'+id).value.trim().slice(0,300);
+  const upd={status:st,points:st==='verified'?pts:0,verifiedBy:(me.email||'').toLowerCase(),verifiedAt:new Date().toISOString(),note};
+  try{await cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'contrib',id),upd,{merge:true});Object.assign(c,upd);ctReview();softRender()}catch(e){alert((lang==='ar'?'تعذّر: ':'Failed: ')+(e.code||e.message))}}
+function ctCsv(b){csvCopy([['Person','Type','What','Date','Hours','Team','Status','Points','Verified by','Evidence']].concat(CONTRIB.map(c=>[c.name,ctTy(c.type)[2],c.title,c.date,c.hours,teamLabel(c.team),c.status,c.points,c.verifiedBy||'',c.evidence])),b)}
 function vLab(){const T2=[['book','📅','bookSt'],['scan','📷','scanQr'],['items','📦','inventory'],['exps','🔬','expsT'],['courses','🎓','crsT'],['labels','🏷️','labelsT']];if(MODE==='director')T2.push(['logs','🕘','activity']);
   return `<div class="tiles">${T2.map(a=>`<button class="tile" onclick="go('${a[0]}')"><span class="ic">${a[1]}</span>${t(a[2])}</button>`).join('')}<button class="tile" onclick="faultForm()"><span class="ic">🔧</span>${t('reportFault')}</button></div>
   <div class="card"><h2>🔧 ${t('openFaults')}</h2>${faultRows()}</div>${MODE==='director'?`<h4 class="sec">🏭 ${t('labHealth')}</h4>`+vDashInv():''}`}
@@ -1470,7 +1518,7 @@ function vPeople(){const ms=monthStart();return `<div class="card"><h2>👥 ${t(
     return `<div class="rowx" style="cursor:pointer" onclick="personSheet('${jsq(n)}')"><div><div class="tt"><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}${rq?` <span class="tag tg-out">🎖 ${rq}</span>`:''}</div>
      <div class="tm">${t('openT')} ${ts.filter(x=>x.status==='todo'||x.status==='doing').length} · ${t('tReview')} ${ts.filter(x=>x.status==='review').length} · ${t('tDone')} ${ts.filter(x=>x.status==='done').length} · ${hoursOf(n,ms).toFixed(1)} h · 🎖 ${db.skills.filter(s=>isCleared(n,s.id)).length}</div></div><span>›</span></div>`}).join(''):'<div class="empty">—</div>'}</div>`}
 function personSheet(n){const ts=db.tasks.filter(x=>x.assignee===n&&x.status!=='done');
-  sheet(`<h3><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}</h3>${recKpis(n)}${teamsCard(n)}${regCard(regOf(n))}
+  sheet(`<h3><span class="dot ${inNow(n)?'':'off'}"></span>${esc(n)}</h3>${recKpis(n)}${teamsCard(n)}${ctCard(n)}${regCard(regOf(n))}
    <h4 class="sec">🎖 ${t('clearances')}</h4>${skillGrid(n,true)}
    <h4 class="sec">✅ ${t('tasks')}</h4>${ts.map(taskRow).join('')||`<div class="empty">${t('noTasks')}</div>`}
    <div class="row" style="margin-top:14px"><button class="btn sm" onclick="printSum('${jsq(n)}')">🖨 ${t('printSum')}</button>
@@ -1709,7 +1757,7 @@ function orgSave(keep){const o=ORG(),g=id=>{const e=document.getElementById(id);
 function orgAddTeam(di){orgSave(true);const d=ORG().depts[di];d.teams.push({id:'tm-'+Date.now().toString(36),ar:'فريق جديد',en:'New team',lead:'',members:[]});save();orgEdit()}
 function pubLabs(){if(!isDir||!cloud||!cloud.fs)return;try{cloud.FS.setDoc(cloud.FS.doc(cloud.fs,'public','labs'),{v:JSON.stringify(allTeams().map(x=>({en:x.en,ar:x.ar}))),at:Date.now()})}catch(e){}}
 function vPeople(){const ms=monthStart(),byName={};MEMBERS.forEach(m=>byName[m.name]=m);
-  return vOrg()+(isDir||isAdm?`<div class="card"><h2>📋 ${lang==='ar'?'التسجيلات':'Registrations'}</h2><div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="/applicants?lab">${lang==='ar'?'اعتماد فريق المعامل':'Lab team approvals'}</a>${isDir?`<a class="btn sec" style="text-decoration:none" href="/applicants">${lang==='ar'?'المتقدمون والنادي':'Applicants and club'}</a>`:''}</div></div>`:'')+`<div class="card"><h2>👥 ${t('addMember')}</h2>
+  return vOrg()+(isDir||isAdm?`<div class="card"><h2>📋 ${lang==='ar'?'التسجيلات':'Registrations'}</h2><div class="row" style="margin-top:8px"><button class="btn" onclick="ctReview()">🏅 ${lang==='ar'?'المساهمات':'Contributions'} (${CONTRIB.filter(c=>c.status==='pending').length})</button><a class="btn" style="text-decoration:none" href="/applicants?lab">${lang==='ar'?'اعتماد فريق المعامل':'Lab team approvals'}</a>${isDir?`<a class="btn sec" style="text-decoration:none" href="/applicants">${lang==='ar'?'المتقدمون والنادي':'Applicants and club'}</a>`:''}</div></div>`:'')+`<div class="card"><h2>👥 ${t('addMember')}</h2>
    <div class="duo"><div><label class="f">${t('memberName')}</label><input id="tm_new"></div><div><label class="f">${t('gmail')}</label><input id="tm_email" type="email" style="direction:ltr" placeholder="name@gmail.com"></div></div>
    <label class="f">${t('roleL')}</label><select id="tm_role"><option value="member">${t('member')}</option><option value="admin">${t('admin')}</option><option value="director">${t('director')}</option></select>
    <div class="row" style="margin-top:10px"><button class="btn" onclick="addMember()">＋ ${t('addMember')}</button></div></div>
@@ -1748,7 +1796,7 @@ async function cloudBoot(){
           snap.docChanges().forEach(c=>{if(c.type==='removed')return;const id=c.doc.id;let v=(c.doc.data()||{}).v;if(v&&typeof v==='object')v=JSON.stringify(v);if(typeof v!=='string'||v===lastSent[id])return;lastSent[id]=v;applying=true;try{applyDoc(id,v)}finally{applying=false}ch=true});
           const first=!cloud.ready;cloud.ready=true;
           try{localStorage.setItem('sml_db',JSON.stringify(db))}catch(e){}
-          if(first){DB2();if(isDir&&!db.team.includes(cfg.device)){db.team.push(cfg.device)}save();dailySnap();loadMembers();render()}else if(ch)softRender();
+          if(first){DB2();if(isDir&&!db.team.includes(cfg.device)){db.team.push(cfg.device)}save();dailySnap();loadMembers();loadContrib();render()}else if(ch)softRender();
           setSS('on')},e=>{setSS('err',e.code||e.message);if(!cloud.ready){bootState='error';bootMsg=e.code||e.message;me=null;render()}});
       }catch(e){bootState='error';bootMsg=e.code||e.message;me=null;render()}
     });
