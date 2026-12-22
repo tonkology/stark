@@ -132,6 +132,29 @@ service cloud.firestore {
       allow delete: if isDirector();
     }
 
+    // Course interest list (public form at /interest): students, companies and schools who want to hear
+    // about courses. Create only, one record per email and kind; the director and admins read it.
+    match /course_interest/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['kind','name','email','phone','org','topics','when','note','lang','major','year','role','type','size','at','v'])
+                    && request.resource.data.kind in ['student', 'org']
+                    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+                    && request.resource.data.email is string && request.resource.data.email.size() <= 120
+                    && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+                    && request.resource.data.org is string && request.resource.data.org.size() <= 80
+                    && request.resource.data.topics is list && request.resource.data.topics.size() >= 1 && request.resource.data.topics.size() <= 10
+                    && request.resource.data.when is string && request.resource.data.when.size() <= 60
+                    && request.resource.data.note is string && request.resource.data.note.size() <= 500
+                    && request.resource.data.get('major', '') is string && request.resource.data.get('major', '').size() <= 80
+                    && request.resource.data.get('year', '') is string && request.resource.data.get('year', '').size() <= 30
+                    && request.resource.data.get('role', '') is string && request.resource.data.get('role', '').size() <= 80
+                    && request.resource.data.get('type', '') is string && request.resource.data.get('type', '').size() <= 30
+                    && request.resource.data.get('size', '') is string && request.resource.data.get('size', '').size() <= 20
+                    && request.resource.data.at is int
+                    && id.size() <= 130;
+      allow read: if isDirector() || isAdmin();
+      allow delete: if isDirector();
+    }
+
     // Used only by the Ask STARK relay (server side). Nobody signs in to it directly.
     match /askStarkUsage/{id} {
       allow read, write: if false;

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SMART Lab Courses · Register your interest</title>
+<meta name="description" content="Hands-on automation and electronics courses at the Industrial Automation Labs, King Abdulaziz University. Register your interest.">
+<meta property="og:title" content="SMART Lab Courses">
+<meta property="og:description" content="Hands-on courses at the Industrial Automation Labs, KAU. Register your interest.">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g1:#055934;--g2:#208D44;--g3:#86C242;--g4:#D3E6BE;--g5:#F2F7ED;--ink:#1D2921;--mut:#5C6660;--line:#C2CCC6;--bad:#733b43;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--g5);color:var(--ink);font:15px/1.6 Alexandria,system-ui,sans-serif}
+header{background:var(--g1);color:#fff;padding:14px max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))}
+.bar{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.brand{font-weight:700;font-size:18px;letter-spacing:.02em}.brand small{display:block;font-weight:400;font-size:11.5px;opacity:.85;letter-spacing:0}
+.lang{margin-inline-start:auto;background:none;border:1px solid #ffffff66;color:#fff;border-radius:8px;padding:6px 12px;font:600 13px Alexandria,system-ui,sans-serif;cursor:pointer}
+main{max-width:720px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right)) 60px max(16px,env(safe-area-inset-left))}
+h1{font-size:25px;line-height:1.25;margin:6px 0 8px;color:var(--g1);text-wrap:balance}
+.lead{color:var(--mut);margin:0 0 18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.seg button{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 10px;font:600 14px Alexandria,system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--g1);border-color:var(--g1);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-weight:600;font-size:13.5px;margin:14px 0 5px}label i{font-style:normal;font-weight:400;color:var(--mut)}
+input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font:15px Alexandria,system-ui,sans-serif;color:var(--ink);background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g2);box-shadow:0 0 0 3px #208D4426}
+textarea{min-height:84px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);border-radius:99px;padding:8px 13px;font-size:13.5px;font-weight:500;cursor:pointer;margin:0;background:#fff}
+.chip input{width:auto;margin:0;accent-color:var(--g1)}
+.chip:has(input:checked){border-color:var(--g2);background:var(--g5)}
+.go{width:100%;margin-top:20px;background:var(--g1);color:#fff;border:0;border-radius:12px;padding:14px;font:700 16px Alexandria,system-ui,sans-serif;cursor:pointer}
+.go:disabled{opacity:.6;cursor:default}
+.msg{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f6e9eb;color:var(--bad);font-size:14px}.msg.show{display:block}
+.fine{color:var(--mut);font-size:12.5px;margin:14px 0 0}
+.done{text-align:center;padding:34px 18px}.done b{display:block;font-size:21px;color:var(--g1);margin-bottom:6px}
+.tick{width:56px;height:56px;border-radius:50%;background:var(--g4);color:var(--g1);font-size:30px;line-height:56px;margin:0 auto 14px}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand">SMART Lab<small id="t_sub"></small></div><button class="lang" id="lang"></button></div></header>
+<main id="app"></main>
+<script src="/firebase-config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Topic ids are stored; labels are shown. Keep ids stable so the director's counts stay comparable.
+const TOPICS=[['elec','Electronics fundamentals','أساسيات الإلكترونيات'],['plc','PLC and HMI','التحكم المنطقي PLC وواجهات HMI'],['pneu','Pneumatics and hydraulics','النيوماتيك والهيدروليك'],['proc','Process control','التحكم في العمليات'],['cnc','CNC machining','تشغيل CNC'],['cad','CAD and 3D printing','التصميم والطباعة ثلاثية الأبعاد'],['twin','Digital twin','التوأم الرقمي']];
+const T={en:{sub:'Industrial Automation Labs · King Abdulaziz University',lang:'العربية',
+  seg_s:'I am a student',seg_o:'Company or school',
+  h_s:'Hands-on courses, taught by students',lead_s:'Our lab teams are preparing short practical courses, starting with a free electronics workshop for university students. Seats are limited. Register your interest and we will email you when registration opens.',
+  h_o:'Hands-on training for your team or students',lead_o:'We are building practical courses on real industrial equipment for company technicians, engineers and school groups. Tell us what you need and we will contact you when a matching course is ready.',
+  name:'Full name',email:'Email',phone:'Mobile',opt:'(optional)',uni:'University',major:'Major',year:'Year of study',pick:'Choose…',
+  years:['Preparatory year','2nd year','3rd year','4th year','5th year','Graduate student','Fresh graduate'],
+  topics_s:'Which courses interest you?',topics_o:'Which topics do you need?',
+  when:'Best time for you',whens:['Weekday evenings','Weekend','Between lectures','Any time'],
+  note_s:'Anything you want to learn in particular?',
+  org:'Organisation name',contact:'Your name',role:'Your role',type:'Type',types:['Company','School','Government or other'],
+  size:'How many people would attend?',sizes:['1 to 5','6 to 12','13 to 25','More than 25'],
+  when_o:'When would you want it?',note_o:'What should your people be able to do after the training?',
+  send:'Register my interest',sending:'Sending…',
+  fine:'We use your details only to contact you about SMART Lab courses.',
+  e_req:'Please fill in your name and a valid email.',e_org:'Please fill in the organisation name, your name and a valid email.',e_top:'Choose at least one topic.',
+  e_dup:'This email is already on the list. We will be in touch.',e_net:'Could not send. Check your connection and try again.',
+  ok:'You are on the list',ok_s:'We will email you as soon as registration opens.',ok_o:'We will contact you when a matching course is ready.'},
+ ar:{sub:'معامل الأتمتة الصناعية · جامعة الملك عبدالعزيز',lang:'English',
+  seg_s:'أنا طالب/ـة',seg_o:'شركة أو مدرسة',
+  h_s:'دورات عملية يقدمها الطلاب',lead_s:'فرق المعامل تجهّز دورات عملية قصيرة، والبداية بورشة إلكترونيات مجانية لطلاب الجامعات. المقاعد محدودة. سجّل اهتمامك ونراسلك عند فتح التسجيل.',
+  h_o:'تدريب عملي لفريقك أو طلابك',lead_o:'نبني دورات عملية على معدات صناعية حقيقية لفنيي ومهندسي الشركات ولمجموعات المدارس. أخبرنا باحتياجكم ونتواصل معكم عند جاهزية الدورة المناسبة.',
+  name:'الاسم الكامل',email:'البريد الإلكتروني',phone:'الجوال',opt:'(اختياري)',uni:'الجامعة',major:'التخصص',year:'السنة الدراسية',pick:'اختر…',
+  years:['السنة التحضيرية','السنة الثانية','السنة الثالثة','السنة الرابعة','السنة الخامسة','دراسات عليا','خريج حديث'],
+  topics_s:'ما الدورات التي تهمك؟',topics_o:'ما المواضيع التي تحتاجونها؟',
+  when:'الوقت الأنسب لك',whens:['مساء أيام الأسبوع','نهاية الأسبوع','بين المحاضرات','أي وقت'],
+  note_s:'هل هناك شيء محدد تريد تعلمه؟',
+  org:'اسم الجهة',contact:'اسمك',role:'المسمى الوظيفي',type:'نوع الجهة',types:['شركة','مدرسة','جهة حكومية أو أخرى'],
+  size:'كم عدد المتدربين المتوقع؟',sizes:['1 إلى 5','6 إلى 12','13 إلى 25','أكثر من 25'],
+  when_o:'متى تفضلون التدريب؟',note_o:'ما الذي تريدون أن يتقنه المتدربون بعد التدريب؟',
+  send:'سجّل اهتمامي',sending:'جارٍ الإرسال…',
+  fine:'نستخدم بياناتك فقط للتواصل معك بخصوص دورات SMART Lab.',
+  e_req:'فضلاً اكتب الاسم وبريداً إلكترونياً صحيحاً.',e_org:'فضلاً اكتب اسم الجهة واسمك وبريداً إلكترونياً صحيحاً.',e_top:'اختر موضوعاً واحداً على الأقل.',
+  e_dup:'هذا البريد مسجّل مسبقاً. سنتواصل معك.',e_net:'تعذّر الإرسال. تحقق من الاتصال وحاول مرة أخرى.',
+  ok:'تم تسجيل اهتمامك',ok_s:'سنراسلك فور فتح التسجيل.',ok_o:'سنتواصل معكم عند جاهزية الدورة المناسبة.'}};
+let lang=/[?&]lang=ar\b/.test(location.search)||(!/[?&]lang=en\b/.test(location.search)&&/^ar/i.test(navigator.language||''))?'ar':'en';
+let kind=/[?&]for=(company|org|school)\b/.test(location.search)?'org':'student',sent=false;
+// Sizes, years and times are stored in English whatever language the form is shown in.
+const opts=(k,sel)=>`<option value="">${T[lang].pick}</option>`+T.en[k].map((v,i)=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(T[lang][k][i])}</option>`).join('');
+const fld=(id,label,o={})=>`<div><label for="${id}">${label}${o.opt?` <i>${T[lang].opt}</i>`:''}</label><input id="${id}" type="${o.type||'text'}" maxlength="${o.max||80}" autocomplete="${o.ac||'off'}" ${o.dir?`dir="${o.dir}"`:''} value="${esc(o.val||'')}"></div>`;
+function render(){const t=T[lang],keep={};document.querySelectorAll('#app input:not([type=checkbox]),#app select,#app textarea').forEach(e=>keep[e.id]=e.value);
+  const ticked=[...document.querySelectorAll('#app .chip input:checked')].map(e=>e.value),k=id=>keep[id]||'';
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';$('t_sub').textContent=t.sub;$('lang').textContent=t.lang;
+  if(sent){$('app').innerHTML=`<div class="card done"><div class="tick">✓</div><b>${t.ok}</b>${kind==='org'?t.ok_o:t.ok_s}</div>`;return}
+  const chips=`<div class="chips">${TOPICS.map(([id,en,ar])=>`<label class="chip"><input type="checkbox" value="${id}" ${ticked.includes(id)?'checked':''}>${lang==='ar'?ar:en}</label>`).join('')}</div>`;
+  const S=kind==='student';
+  $('app').innerHTML=`<div class="seg"><button id="k_s" class="${S?'on':''}">${t.seg_s}</button><button id="k_o" class="${S?'':'on'}">${t.seg_o}</button></div>
+  <h1>${S?t.h_s:t.h_o}</h1><p class="lead">${S?t.lead_s:t.lead_o}</p>
+  <div class="card">${S?`
+   ${fld('f_name',t.name,{val:k('f_name'),ac:'name'})}
+   <div class="two">${fld('f_email',t.email,{type:'email',max:120,val:k('f_email'),ac:'email',dir:'ltr'})}${fld('f_phone',t.phone,{type:'tel',max:20,opt:1,val:k('f_phone'),ac:'tel',dir:'ltr'})}</div>
+   <div class="two">${fld('f_org',t.uni,{val:k('f_org')||'King Abdulaziz University'})}${fld('f_major',t.major,{val:k('f_major')})}</div>
+   <div class="two"><div><label for="f_year">${t.year}</label><select id="f_year">${opts('years',k('f_year'))}</select></div>
+    <div><label for="f_when">${t.when}</label><select id="f_when">${opts('whens',k('f_when'))}</select></div></div>
+   <label>${t.topics_s}</label>${chips}
+   <label for="f_note">${t.note_s} <i>${t.opt}</i></label><textarea id="f_note" maxlength="500">${esc(k('f_note'))}</textarea>`:`
+   <div class="two">${fld('f_org',t.org,{val:k('f_org'),ac:'organization'})}<div><label for="f_type">${t.type}</label><select id="f_type">${opts('types',k('f_type'))}</select></div></div>
+   <div class="two">${fld('f_name',t.contact,{val:k('f_name'),ac:'name'})}${fld('f_role',t.role,{opt:1,val:k('f_role')})}</div>
+   <div class="two">${fld('f_email',t.email,{type:'email',max:120,val:k('f_email'),ac:'email',dir:'ltr'})}${fld('f_phone',t.phone,{type:'tel',max:20,opt:1,val:k('f_phone'),ac:'tel',dir:'ltr'})}</div>
+   <label>${t.topics_o}</label>${chips}
+   <div class="two"><div><label for="f_size">${t.size}</label><select id="f_size">${opts('sizes',k('f_size'))}</select></div>${fld('f_when',t.when_o,{opt:1,val:k('f_when')})}</div>
+   <label for="f_note">${t.note_o} <i>${t.opt}</i></label><textarea id="f_note" maxlength="500">${esc(k('f_note'))}</textarea>`}
+   <button class="go" id="go">${t.send}</button><div class="msg" id="msg"></div><p class="fine">${t.fine}</p></div>`;
+  $('k_s').onclick=()=>{kind='student';render()};$('k_o').onclick=()=>{kind='org';render()};$('go').onclick=send}
+function docId(e){return e.replace(/[^a-z0-9._@-]/g,'_').slice(0,110)}
+async function send(){const t=T[lang],v=id=>$(id)?$(id).value.trim():'',m=$('msg'),b=$('go'),fail=x=>{m.textContent=x;m.classList.add('show')};
+  m.classList.remove('show');const email=v('f_email').toLowerCase(),topics=[...document.querySelectorAll('#app .chip input:checked')].map(e=>e.value);
+  if(!v('f_name')||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||(kind==='org'&&!v('f_org')))return fail(kind==='org'?t.e_org:t.e_req);
+  if(!topics.length)return fail(t.e_top);
+  const doc={kind,name:v('f_name').slice(0,80),email:email.slice(0,120),phone:v('f_phone').slice(0,20),org:v('f_org').slice(0,80),topics,when:v('f_when').slice(0,60),note:v('f_note').slice(0,500),lang,at:Date.now(),v:1};
+  if(kind==='student')Object.assign(doc,{major:v('f_major').slice(0,80),year:v('f_year').slice(0,30)});
+  else Object.assign(doc,{role:v('f_role').slice(0,80),type:v('f_type').slice(0,30),size:v('f_size').slice(0,20)});
+  b.disabled=true;b.textContent=t.sending;
+  try{const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),FS=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+    let ap;try{ap=A.getApp('interest')}catch(e){ap=A.initializeApp(window.STARK_FB,'interest')}
+    // One record per email and kind: the rules allow create only, so a second submit is refused.
+    await FS.setDoc(FS.doc(FS.getFirestore(ap),'course_interest',kind+'_'+docId(email)),doc);sent=true;render();window.scrollTo(0,0)}
+  catch(e){b.disabled=false;b.textContent=t.send;fail(/permission/i.test(e.code||e.message||'')?t.e_dup:t.e_net)}}
+$('lang').onclick=()=>{lang=lang==='ar'?'en':'ar';render()};
+render();
+</script>
+</body>
+</html>
